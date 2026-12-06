@@ -120,7 +120,7 @@ final class SettingsTest {
             }
         }
         check("menu has its buttons (" + filled + ")", filled == 28);
-        if (org.bukkit.Material.getMaterial("GRAY_STAINED_GLASS_PANE") != null) {
+        if (org.bukkit.Material.getMaterial("BLACK_STAINED_GLASS_PANE") != null) {
             int panes = 0;
             for (ItemStack it : inv.getContents()) {
                 if (it != null && !SettingsMenu.isButton(it)) {

@@ -105,8 +105,8 @@ final class SettingsMenu implements Listener {
         inv.setItem(34, icon("JUKEBOX", mine.containsKey("soundVolume"), "Volume: " + Math.round(look.volume * 100), "Left +10, right -10"));
         inv.setItem(RESET, icon("BARRIER", false, ChatColor.YELLOW + "Reset to defaults", "Back to this server's look"));
         inv.setItem(CLOSE, icon("ARROW", false, "Close"));
-        // Empty slots get a plain glass pane (1.13+), so the menu reads as a panel.
-        Material pane = Material.getMaterial("GRAY_STAINED_GLASS_PANE");
+        // Empty slots get a black glass pane (1.13+), so the menu reads as a panel.
+        Material pane = Material.getMaterial("BLACK_STAINED_GLASS_PANE");
         if (pane != null) {
             ItemStack filler = new ItemStack(pane);
             ItemMeta meta = filler.getItemMeta();
