@@ -1,0 +1,87 @@
+# Uploads the TESTED plugin jar (from the dist branch, sha256 checked) to the CurseForge Bukkit project in
+# .github/curseforge-id.txt, with LogicLib Plugin as a Required Dependency.
+# Run by hand (Actions -> Publish to CurseForge). dry_run (default) checks everything and uploads nothing.
+name: Publish to CurseForge
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only check, don't upload"
+        type: boolean
+        default: true
+      jar:
+        description: "Jar name on the dist branch"
+        type: string
+        default: "stashradar-paper-1.2.0.jar"
+      sha256:
+        description: "sha256 of the tested jar (from the export job)"
+        type: string
+        required: true
+      display_name:
+        description: "File name shown on CurseForge"
+        type: string
+        default: "Stash Radar Plugin 1.2.0 for Paper 1.12.2-26.3"
+      versions:
+        description: "Bukkit game versions (names as CurseForge lists them)"
+        type: string
+        default: "1.12 1.16 1.18.2 1.19.2 1.20.1 1.21.1 1.21.11 26.1.2 26.2 26.3"
+      dependency:
+        description: "Required dependency slug"
+        type: string
+        default: "logiclib-plugin"
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the tested jar and check it
+        run: |
+          curl -fsSL -o plugin.jar "https://raw.githubusercontent.com/${{ github.repository }}/dist/${{ inputs.jar }}"
+          echo "${{ inputs.sha256 }}  plugin.jar" | sha256sum -c -
+      - name: Release notes (newest CHANGELOG section)
+        run: |
+          awk 'NR==1 || !/^## /{print; next} {exit}' CHANGELOG.md | tail -n +2 > notes.md
+          cat notes.md
+      - name: Game version ids
+        env:
+          CF: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          curl -fsS -H "X-Api-Token: $CF" https://dev.bukkit.org/api/game/versions -o versions.json
+          python3 - "${{ inputs.versions }}" <<'PY'
+          import json, sys
+          vs = json.load(open('versions.json'))
+          want = sys.argv[1].split()
+          ids, miss = [], []
+          for w in want:
+              m = [v for v in vs if v['name'] == w]
+              if m: ids.append(m[0]['id']); print(f"{w} -> {m[0]['id']}")
+              else: miss.append(w)
+          if miss:
+              print('Names CurseForge has:', sorted({v['name'] for v in vs})[-60:])
+              sys.exit(f"unknown versions: {miss}")
+          json.dump(ids, open('ids.json', 'w'))
+          PY
+      - name: Metadata
+        run: |
+          python3 - <<'PY'
+          import json
+          meta = {'changelog': open('notes.md').read(), 'changelogType': 'markdown',
+                  'displayName': "${{ inputs.display_name }}", 'gameVersions': json.load(open('ids.json')),
+                  'releaseType': 'release',
+                  'relations': {'projects': [{'slug': "${{ inputs.dependency }}", 'type': 'requiredDependency'}]}}
+          json.dump(meta, open('meta.json', 'w'))
+          print(json.dumps({k: v for k, v in meta.items() if k != 'changelog'}, indent=1))
+          PY
+      - name: Upload
+        if: ${{ !inputs.dry_run }}
+        env:
+          CF: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          ID=$(grep -v '^#' .github/curseforge-id.txt | tr -d ' \r\n')
+          curl -sS -o resp.json -w "%{http_code}\n" -H "X-Api-Token: $CF" \
+            -F "metadata=<meta.json" -F "file=@plugin.jar;filename=${{ inputs.jar }}" \
+            "https://dev.bukkit.org/api/projects/$ID/upload-file" | tee code.txt
+          cat resp.json; echo
+          grep -qx 200 code.txt
