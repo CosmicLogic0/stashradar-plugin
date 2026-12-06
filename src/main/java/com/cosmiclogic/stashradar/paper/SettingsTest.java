@@ -115,7 +115,7 @@ final class SettingsTest {
         plugin.menu().fill(inv, id);
         int filled = 0;
         for (ItemStack it : inv.getContents()) {
-            if (it != null) {
+            if (SettingsMenu.isButton(it)) {
                 filled++;
             }
         }
@@ -149,7 +149,7 @@ final class SettingsTest {
         check("menu: shows the choice", inv.getItem(20) != null && inv.getItem(20).getItemMeta().getDisplayName().contains("»"));
         m.click(null, id, SettingsMenu.RESET, false, false);
         check("menu: reset to defaults", plugin.looks().get(id).isEmpty());
-        check("menu: empty slot does nothing", !m.click(null, id, 40, false, false));
+        check("menu: a filler slot does nothing", !m.click(null, id, 40, false, false));
     }
 
     private static int about(List<String> warnings, String key) {

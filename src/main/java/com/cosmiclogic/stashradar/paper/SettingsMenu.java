@@ -105,6 +105,26 @@ final class SettingsMenu implements Listener {
         inv.setItem(34, icon("JUKEBOX", mine.containsKey("soundVolume"), "Volume: " + Math.round(look.volume * 100), "Left +10, right -10"));
         inv.setItem(RESET, icon("BARRIER", false, ChatColor.YELLOW + "Reset to defaults", "Back to this server's look"));
         inv.setItem(CLOSE, icon("ARROW", false, "Close"));
+        // Empty slots get a plain glass pane (1.13+), so the menu reads as a panel.
+        Material pane = Material.getMaterial("GRAY_STAINED_GLASS_PANE");
+        if (pane != null) {
+            ItemStack filler = new ItemStack(pane);
+            ItemMeta meta = filler.getItemMeta();
+            if (meta != null) {
+                meta.setDisplayName(" ");
+                filler.setItemMeta(meta);
+            }
+            for (int i = 0; i < inv.getSize(); i++) {
+                if (inv.getItem(i) == null) {
+                    inv.setItem(i, filler);
+                }
+            }
+        }
+    }
+
+    /** True for a real button (not empty, not a filler pane). */
+    static boolean isButton(ItemStack it) {
+        return it != null && !it.getType().name().endsWith("STAINED_GLASS_PANE");
     }
 
     /** What a click does. Returns false if the slot is empty. Public for the self-test. */
