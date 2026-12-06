@@ -30,11 +30,15 @@ Placed shulker boxes and shulker box items stored in chests both count. Items in
 ### 🛡️ Fair by default
 The server reads the real containers in chunks that are already loaded (it never loads chunks). Locked containers are skipped unless a player has the bypass permission. A cooldown stops spam.
 
-### ⚙️ Configurable
-Range, max range, cooldown, which containers are searched, item frames, ender chest, glow, highlight time, color and outline limit, and every message: all in `config.yml`. Ask for more than the max range and players are told which range was used.
+### 🎨 Every player picks their own look (new in 1.2.0)
+`/find settings` opens a chest menu: color themes (including a **color-blind safe** one), outline style (particles, thin lines or off), the particle (dust, end rod, flame, soul flame, happy villager, crit, glow, spark), size, spacing, highlight time, glow on or off, the chat answer, and a sound with its own volume. Any exact color with `/find settings highlightColor #FF8800`. Choices are saved per player.
+
+### ⚙️ You set the limits
+Range, max range, cooldown, which containers are searched, item frames, ender chest, glow, the default look for everyone, how often outlines are redrawn, the particle limit, the longest highlight a player may pick, whether players may pick their own look at all, and every message: all in `config.yml`. A bad value never breaks anything: that one setting goes back to its default and the log says why. Ask for more than the max range and players are told which range was used.
 
 ## 🔐 Commands and permissions
 - `/find diamond [range]`, `/find name sword`, `/find #logs`, `/find help` (also `/stashfind`, `/sfind`): permission `stashradar.find`, everyone
+- `/find settings`: the player's own look (chest menu); `/find settings <setting> <value>`, `/find settings theme <name>`, `/find settings reset`
 - No cooldown: `stashradar.bypass.cooldown`, op
 - Also search locked containers: `stashradar.bypass.locked`, op
 - `/stashradar reload`: `stashradar.admin`, op. `/stashradar help` lists the server commands.
@@ -43,7 +47,7 @@ Range, max range, cooldown, which containers are searched, item frames, ender ch
 - **Paper** 1.12.2, 1.16.5, 1.18.2, 1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1, 26.2, 26.3 (every one tested on a real server)
 - **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.2.0 or newer** (shared code for my plugins). The plugin won't start without it.
 - Item tags need Minecraft 1.13+, the glow through walls needs 1.19.4+. Older versions get everything else.
-- What's different from the mod: no search screen (tab-complete instead) and no modded containers. Everything else works the same.
+- What's different from the mod: no search screen (tab-complete instead), no results HUD, and no modded containers. Everything else works the same.
 
 Source and bug reports: https://github.com/CosmicLogic0/stashradar-plugin
 

@@ -1,5 +1,24 @@
 # Stash Radar for Paper changelog
 
+## 1.2.0: make it yours
+
+### New
+- **Every player picks their own look:** `/find settings` opens a chest menu. Nothing can be taken out of it; left click picks or raises, right click lowers, shift click goes back to the server's default. Choices are saved per player in `plugins/StashRadar/players.yml`.
+- **Colors:** outline, glow and chat colors, as a hex code (`/find settings highlightColor #FF8800`) or from 7 themes: Radar (default), **Color-blind safe** (orange and sky blue), High contrast, Ocean, Sunset, Berry and Mono. On Minecraft 1.16+ the chat color is exact; older versions use the nearest chat color.
+- **Outline:** the particle (dust, end rod, flame, soul flame, happy villager, crit, glow, spark), its size and spacing, and how long the highlight stays. Or thin **lines**, or **off** (glow and chat only). A particle the server version doesn't have is drawn as dust.
+- **Glow color** of its own (default: the same as the outline, like before).
+- **Sound** when results come in, with its own volume (off by default; only the searching player hears it). Turn the chat answer off if you like.
+- **Owner limits** in `config.yml`: how often outlines are redrawn (`update-ticks`), the most particles per redraw with a custom look, the longest highlight a player may pick, and `allow-player-settings` to give everyone the same look.
+- `/find settings <setting> <value>`, `/find settings theme <name>`, `/find settings reset`, with tab-complete.
+
+### Improved
+- Every setting in `config.yml` is checked when the server starts and on `/stashradar reload`. A bad value (wrong type, out of range, unknown choice) gives one warning naming the setting and uses its default; the rest of the file stays as it is.
+- Old config files keep working, and every default is exactly the same as in 1.1.1. The default look still draws through LogicLib exactly like before.
+- Tests: every setting and every menu button is tested on all 10 Paper versions (works, a bad value falls back, reset).
+
+### Fixed
+- `max-range` lower than `range` used to be accepted silently; it now gives a warning (searches still use at most `max-range`).
+
 ## 1.1.1
 
 ### Fixed
