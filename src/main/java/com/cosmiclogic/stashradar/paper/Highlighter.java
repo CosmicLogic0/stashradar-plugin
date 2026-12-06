@@ -124,7 +124,6 @@ public final class Highlighter {
                         }
                     }
                 }
-            }
                 lastPoints.put(id, points);
             }
         }.runTaskTimer(plugin, 0L, period);
