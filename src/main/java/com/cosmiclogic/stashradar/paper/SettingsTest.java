@@ -135,12 +135,14 @@ final class SettingsTest {
         check("menu: time up", "14".equals(plugin.looks().get(id).get("highlightSeconds")));
         m.click(null, id, 34, true, false);
         check("menu: volume down", "90".equals(plugin.looks().get(id).get("soundVolume")));
+        Settings.Look before = Settings.effective(plugin.getConfig(), plugin.looks().get(id));
         m.click(null, id, 14, false, false);
         m.click(null, id, 15, false, false);
         m.click(null, id, 16, false, false);
         Map<String, String> after = plugin.looks().get(id);
-        check("menu: toggles", "false".equals(after.get("glowThroughWalls")) && "false".equals(after.get("chatResults"))
-                && "true".equals(after.get("soundOnResults")));
+        check("menu: toggles flip the current value", String.valueOf(!before.glowThroughWalls).equals(after.get("glowThroughWalls"))
+                && String.valueOf(!before.chatResults).equals(after.get("chatResults"))
+                && String.valueOf(!before.sound).equals(after.get("soundOnResults")));
         m.click(null, id, 28, false, true);
         check("menu: shift = server default", !plugin.looks().get(id).containsKey("particleSize"));
         plugin.menu().fill(inv, id);
