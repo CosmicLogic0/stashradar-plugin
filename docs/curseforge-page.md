@@ -62,3 +62,9 @@ Stash Radar is free. Donations keep it up to date with fixes, new Minecraft vers
 
 ## 🎮 Play on the creator's server
 **Logic Survival** (`play.logicsurvival.fyi`) is the survival server run by the maker of this plugin. The plugin doesn't add anything to anyone's server list.
+
+---
+
+### 💬 Discord
+
+Questions, bug reports or ideas? Join the CosmicLogic Discord: [**https://discord.gg/xD6zRFZ87P**](https://discord.gg/xD6zRFZ87P)
