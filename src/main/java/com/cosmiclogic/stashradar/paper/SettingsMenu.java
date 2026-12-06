@@ -250,13 +250,7 @@ final class SettingsMenu implements Listener {
      * harmless modifier (+0 luck); the menu items can't be taken out, so it never applies to anyone.
      */
     static void hideExtras(ItemMeta meta) {
-        for (String flag : new String[] {"HIDE_DYE", "HIDE_ADDITIONAL_TOOLTIP", "HIDE_POTION_EFFECTS"}) {
-            try {
-                meta.addItemFlags(ItemFlag.valueOf(flag));
-            } catch (Throwable ignored) {
-                // not on this version
-            }
-        }
+        hideFlags(meta);
         try {
             Class<?> attribute = Class.forName("org.bukkit.attribute.Attribute");
             Object luck = null;
@@ -287,6 +281,20 @@ final class SettingsMenu implements Listener {
             ItemMeta.class.getMethod("addAttributeModifier", attribute, modifier).invoke(meta, luck, made);
         } catch (Throwable ignored) {
             // 1.13: no modifiers on item meta, and HIDE_ATTRIBUTES already hides the item's own stats
+        }
+    }
+
+    /**
+     * The extra hide flags. On 1.20.5 to 1.21.4 a flag is kept inside the part it hides, so HIDE_DYE only
+     * sticks once the item has a color: dyed() sets it again after coloring.
+     */
+    static void hideFlags(ItemMeta meta) {
+        for (String flag : new String[] {"HIDE_DYE", "HIDE_ADDITIONAL_TOOLTIP", "HIDE_POTION_EFFECTS"}) {
+            try {
+                meta.addItemFlags(ItemFlag.valueOf(flag));
+            } catch (Throwable ignored) {
+                // not on this version
+            }
         }
     }
 
@@ -339,6 +347,8 @@ final class SettingsMenu implements Listener {
         if (stack.getItemMeta() instanceof LeatherArmorMeta) {
             LeatherArmorMeta meta = (LeatherArmorMeta) stack.getItemMeta();
             meta.setColor(Color.fromRGB(rgb & 0xFFFFFF));
+            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+            hideFlags(meta);
             stack.setItemMeta(meta);
         }
         return stack;

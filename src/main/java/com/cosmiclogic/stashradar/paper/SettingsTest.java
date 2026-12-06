@@ -146,7 +146,8 @@ final class SettingsTest {
         } catch (Exception e) {
             statsHidden = false;
         }
-        check("menu: no \"Dyed\" or armor lines on buttons", dyeHidden && statsHidden);
+        check("menu: no \"Dyed\" line on buttons", dyeHidden);
+        check("menu: no armor/attack lines on buttons", statsHidden);
         SettingsMenu m = plugin.menu();
         m.click(null, id, 1, false, false);
         check("menu: theme", "#E69F00".equals(plugin.looks().get(id).get("highlightColor")));
