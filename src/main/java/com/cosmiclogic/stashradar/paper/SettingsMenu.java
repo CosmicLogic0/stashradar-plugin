@@ -71,7 +71,7 @@ final class SettingsMenu implements Listener {
         for (int i = 0; i < Settings.THEMES.size(); i++) {
             Settings.Theme t = Settings.THEMES.get(i);
             boolean on = t.outline.equals(mine.get("highlightColor")) && t.chat.equals(mine.get("chatColor"));
-            inv.setItem(i, dyed(item(on, "Theme: " + title(t.id), "Outline " + t.outline + ", chat " + t.chat,
+            inv.setItem(i, dyed(item(on, "Theme: " + themeName(t.id), "Outline " + t.outline + ", chat " + t.chat,
                     "Click to use these colors"), Settings.rgb(t.outline)));
         }
         inv.setItem(8, item(false, "Your colors", "Outline " + hex(look.outline) + star(mine, "highlightColor"),
@@ -230,6 +230,66 @@ final class SettingsMenu implements Listener {
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
+    /** The theme names the mod's settings screen uses. */
+    static String themeName(String id) {
+        if (id.equals("radar")) {
+            return "Radar (default)";
+        }
+        if (id.equals("colorblind")) {
+            return "Color-blind safe";
+        }
+        if (id.equals("contrast")) {
+            return "High contrast";
+        }
+        return title(id);
+    }
+
+    /**
+     * Hides the "Dyed" line and the item's own stats ("When on Body: +3 Armor", attack damage) on every version.
+     * On 1.20.5 to 1.21.4 HIDE_ATTRIBUTES only hides modifiers the item sets itself, so each button gets one
+     * harmless modifier (+0 luck); the menu items can't be taken out, so it never applies to anyone.
+     */
+    static void hideExtras(ItemMeta meta) {
+        for (String flag : new String[] {"HIDE_DYE", "HIDE_ADDITIONAL_TOOLTIP", "HIDE_POTION_EFFECTS"}) {
+            try {
+                meta.addItemFlags(ItemFlag.valueOf(flag));
+            } catch (Throwable ignored) {
+                // not on this version
+            }
+        }
+        try {
+            Class<?> attribute = Class.forName("org.bukkit.attribute.Attribute");
+            Object luck = null;
+            for (String n : new String[] {"LUCK", "GENERIC_LUCK"}) {
+                try {
+                    luck = attribute.getField(n).get(null);
+                    break;
+                } catch (Throwable ignored) {
+                    // renamed in 1.21.3
+                }
+            }
+            if (luck == null) {
+                return;
+            }
+            Class<?> modifier = Class.forName("org.bukkit.attribute.AttributeModifier");
+            Class<?> operation = Class.forName("org.bukkit.attribute.AttributeModifier$Operation");
+            Object add = operation.getField("ADD_NUMBER").get(null);
+            Object made;
+            try {
+                Class<?> key = Class.forName("org.bukkit.NamespacedKey");
+                Class<?> group = Class.forName("org.bukkit.inventory.EquipmentSlotGroup");
+                made = modifier.getConstructor(key, double.class, operation, group).newInstance(
+                        key.getConstructor(String.class, String.class).newInstance("stashradar", "menu"), 0.0, add, group.getField("ANY").get(null));
+            } catch (Throwable older) {
+                made = modifier.getConstructor(UUID.class, String.class, double.class, operation).newInstance(
+                        UUID.nameUUIDFromBytes("stashradar:menu".getBytes(java.nio.charset.StandardCharsets.UTF_8)), "stashradar_menu", 0.0, add);
+            }
+            ItemMeta.class.getMethod("addAttributeModifier", attribute, modifier).invoke(meta, luck, made);
+        } catch (Throwable ignored) {
+            // 1.13: no modifiers on item meta, and HIDE_ATTRIBUTES already hides the item's own stats
+        }
+    }
+
     /** First material name that exists here (modern name first, then the 1.12 one). */
     static Material material(String names) {
         for (String n : names.split(",")) {
@@ -264,6 +324,7 @@ final class SettingsMenu implements Listener {
         }
         meta.setLore(lines);
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
+        hideExtras(meta);
         if (selected) {
             Enchantment glint = glint();
             if (glint != null) {

@@ -120,6 +120,33 @@ final class SettingsTest {
             }
         }
         check("menu has its buttons (" + filled + ")", filled == 28);
+        if (org.bukkit.Material.getMaterial("GRAY_STAINED_GLASS_PANE") != null) {
+            int panes = 0;
+            for (ItemStack it : inv.getContents()) {
+                if (it != null && !SettingsMenu.isButton(it)) {
+                    panes++;
+                }
+            }
+            check("menu: empty slots get a glass pane (" + panes + ")", panes == 54 - 28);
+        }
+        org.bukkit.inventory.meta.ItemMeta theme = inv.getItem(1) == null ? null : inv.getItem(1).getItemMeta();
+        check("menu: theme button named like the mod's screen", theme != null && theme.getDisplayName().contains("Color-blind safe"));
+        boolean dyeHidden = true;
+        try {
+            dyeHidden = theme != null && theme.hasItemFlag(org.bukkit.inventory.ItemFlag.valueOf("HIDE_DYE"));
+        } catch (IllegalArgumentException older) {
+            // no "Dyed" line before 1.16.2
+        }
+        boolean statsHidden = theme != null && theme.hasItemFlag(org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES);
+        try {
+            Object has = org.bukkit.inventory.meta.ItemMeta.class.getMethod("hasAttributeModifiers").invoke(theme);
+            statsHidden = statsHidden && Boolean.TRUE.equals(has);
+        } catch (NoSuchMethodException older) {
+            // 1.13: HIDE_ATTRIBUTES alone hides the item's own stats
+        } catch (Exception e) {
+            statsHidden = false;
+        }
+        check("menu: no \"Dyed\" or armor lines on buttons", dyeHidden && statsHidden);
         SettingsMenu m = plugin.menu();
         m.click(null, id, 1, false, false);
         check("menu: theme", "#E69F00".equals(plugin.looks().get(id).get("highlightColor")));
