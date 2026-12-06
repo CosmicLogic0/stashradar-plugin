@@ -10,7 +10,7 @@ description: Find which nearby chest, barrel or shulker box has your item.
 commands:
   find:
     description: Highlight nearby containers that have an item.
-    usage: /find <item|#tag|name <text>|help> [range]
+    usage: /find <item|#tag|name <text>|settings|help> [range]
     aliases: [stashfind, sfind]
     permission: stashradar.find
   stashradar:

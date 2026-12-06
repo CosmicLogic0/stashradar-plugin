@@ -93,6 +93,19 @@ jobs:
                and 'My Radar' in t and re.search(r'^config-version: 2$', t, re.M) and 'glow-through-walls' in t
           print(t[:600]); sys.exit(0 if ok else 1)
           PY
+          # 3) 1.2.0: bad values each fall back to the default with a warning; the good ones next to them stay.
+          printf 'range: banana\nmax-range: 40\nparticle-size: 99\noutline-style: zigzag\nhighlight-color: purple\nupdate-ticks: 1\nglow-through-walls: "off"\nsound-volume: 2.5\nconfig-version: 2\n' > server/plugins/StashRadar/config.yml
+          mv server/server.log server/server-upgraded.log
+          TEST_COMMANDS="stashradar selftest" ci/server-test.sh server "particle-size = 99 isn.t valid" "outline-style = zigzag isn.t valid" \
+            "range = banana isn.t valid" "Stash Radar self-test PASSED" -- java -Xmx1500M -jar paper.jar nogui | tail -3
+          python3 - <<'PY'
+          import re, sys
+          t = open('server/plugins/StashRadar/config.yml').read()
+          want = [r'^range: 16$', r'^max-range: 40$', r'^particle-size: 1\.0$', r'^outline-style: particles$', r"^highlight-color: '#3CFF7A'$",
+                  r'^update-ticks: 10$', r'^glow-through-walls: false$', r'^sound-volume: 100$', r'^particle-type: dust$']
+          missing = [w for w in want if not re.search(w, t, re.M)]
+          print(t[:900]); print('missing:', missing); sys.exit(1 if missing else 0)
+          PY
           # 2) LogicLib Plugin 0.1.0: Stash Radar must say it needs 0.2.0 and turn itself off (no errors).
           curl -fsSL -o server/plugins/logiclib-paper.jar "https://raw.githubusercontent.com/CosmicLogic0/logiclib-paper/dist/logiclib-paper-0.1.0.jar"
           mv server/server.log server/server-upgrade.log

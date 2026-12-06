@@ -266,6 +266,10 @@ final class SelfTest {
             expectTrue(problems, "/stashradar reload runs", Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "stashradar reload"));
             checks++;
             expectTrue(problems, "/find is registered", plugin.getServer().getPluginCommand("find") != null);
+            // 1.2.0: every setting, the chest menu, players.yml
+            if (plugin instanceof StashRadarPlugin) {
+                checks += SettingsTest.run((StashRadarPlugin) plugin, problems);
+            }
         } catch (Throwable t) {
             problems.add("exception " + t);
         } finally {

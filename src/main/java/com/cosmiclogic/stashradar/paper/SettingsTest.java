@@ -1,0 +1,191 @@
+package com.cosmiclogic.stashradar.paper;
+
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.Configuration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+import java.io.File;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 1.2.0 settings checks for the self-test: every owner and player setting (works, a bad value falls back to the
+ * default with a warning, reset), the defaults are exactly 1.1.x's, an old config.yml loads unchanged, the
+ * owner's limits win, the chest menu's buttons, and players.yml.
+ */
+final class SettingsTest {
+
+    private final List<String> problems;
+    int checks;
+
+    private SettingsTest(List<String> problems) {
+        this.problems = problems;
+    }
+
+    static int run(StashRadarPlugin plugin, List<String> problems) {
+        SettingsTest t = new SettingsTest(problems);
+        try {
+            t.all(plugin);
+        } catch (Throwable e) {
+            problems.add("settings test threw " + e);
+        }
+        return t.checks;
+    }
+
+    private void check(String what, boolean ok) {
+        checks++;
+        if (!ok) {
+            problems.add(what);
+        }
+    }
+
+    private void all(StashRadarPlugin plugin) throws Exception {
+        Configuration defaults = plugin.getConfig().getDefaults();
+        for (Settings.Setting s : Settings.SERVER) {
+            check("config.yml default " + s.key + " = " + s.def, defaults != null && s.def.equals(s.normalize(defaults.get(s.key))));
+            YamlConfiguration c = copyOfDefaults(defaults);
+            String good = sample(s);
+            c.set(s.key, s.stored(good));
+            check(s.key + " takes " + good, about(Settings.validate(c), s.key) == 0 && good.equals(s.normalize(c.get(s.key))));
+            c.set(s.key, "nonsense");
+            List<String> w = Settings.validate(c);
+            check(s.key + " bad value -> default + warning", about(w, s.key) == 1 && s.def.equals(s.normalize(c.get(s.key))));
+            c.set(s.key, s.stored(good));
+            c.set(s.key, defaults.get(s.key));
+            check(s.key + " reset", s.def.equals(s.normalize(c.get(s.key))));
+        }
+        YamlConfiguration old = new YamlConfiguration();
+        old.loadFromString("range: 20\nmax-range: 48\ncooldown-seconds: 5\ncontainers: [CHEST]\nsearch-inside-shulker-items: true\n"
+                + "search-item-frames: false\nsearch-ender-chest: true\nhighlight-seconds: 30\nhighlight-color: '#FF0000'\n"
+                + "max-highlights: 24\nglow-through-walls: true\nconfig-version: 2\n");
+        old.setDefaults(defaults);
+        check("a 1.1.x config.yml needs no fixing", Settings.validate(old).isEmpty() && old.getInt("range") == 20);
+
+        for (Settings.Setting s : Settings.LOOK) {
+            Map<String, String> look = new LinkedHashMap<String, String>();
+            look.put(s.key, sample(s));
+            check("look " + s.key + " kept", Settings.cleanLook(look).isEmpty() && sample(s).equals(look.get(s.key)));
+            Map<String, String> bad = new LinkedHashMap<String, String>();
+            bad.put(s.key, "???");
+            check("look " + s.key + " bad value dropped", Settings.cleanLook(bad).size() == 1 && bad.isEmpty());
+        }
+
+        YamlConfiguration server = copyOfDefaults(defaults);
+        Settings.Look d = Settings.effective(server, new LinkedHashMap<String, String>());
+        check("default look is 1.1.x's", d.classic() && d.outline == 0x3CFF7A && d.glow == 0x3CFF7A && d.chat == 0x55FF55
+                && d.seconds == 12 && d.glowThroughWalls && d.chatResults && !d.sound);
+        check("default chat color leaves &a alone", "&a".equals(Settings.chatCode(d.chat, true)));
+        check("hex chat color", "&x&F&F&8&8&0&0".equals(Settings.chatCode(0xFF8800, true)) && "&6".equals(Settings.chatCode(0xFF8800, false)));
+        Map<String, String> mine = new LinkedHashMap<String, String>();
+        mine.put("particleType", "flame");
+        mine.put("highlightSeconds", "500");
+        mine.put("outlineStyle", "lines");
+        Settings.Look l = Settings.effective(server, mine);
+        check("my choices apply, time capped by the owner", "flame".equals(l.particle) && l.seconds == 60 && !l.classic());
+        server.set("allow-player-settings", false);
+        check("owner can turn player choices off", Settings.effective(server, mine).classic());
+        server.set("allow-player-settings", true);
+        server.set("glow-through-walls", false);
+        mine.put("glowThroughWalls", "true");
+        check("owner's glow switch wins", !Settings.effective(server, mine).glowThroughWalls);
+        for (String type : Settings.PARTICLES) {
+            check("particle " + type + " resolves", Outline.available(type) != null);
+        }
+
+        // players.yml: saved, read back, bad entries skipped
+        File f = new File(plugin.getDataFolder(), "players-selftest.yml");
+        YamlConfiguration y = new YamlConfiguration();
+        y.set(new UUID(1, 1) + ".highlightColor", "#00FF00");
+        y.set(new UUID(1, 1) + ".particleSize", "99");
+        y.set("not-a-uuid.x", "1");
+        y.save(f);
+        PlayerLooks pl = new PlayerLooks(f, plugin.getLogger());
+        check("players file: good kept, bad dropped", "#00FF00".equals(pl.get(new UUID(1, 1)).get("highlightColor"))
+                && !pl.get(new UUID(1, 1)).containsKey("particleSize") && pl.size() == 1);
+        f.delete();
+
+        // The chest menu: every button changes the look; reset clears it.
+        UUID id = new UUID(7, 7);
+        plugin.looks().put(id, new LinkedHashMap<String, String>());
+        Inventory inv = Bukkit.createInventory(null, 54, SettingsMenu.TITLE);
+        plugin.menu().fill(inv, id);
+        int filled = 0;
+        for (ItemStack it : inv.getContents()) {
+            if (it != null) {
+                filled++;
+            }
+        }
+        check("menu has its buttons (" + filled + ")", filled == 28);
+        SettingsMenu m = plugin.menu();
+        m.click(null, id, 1, false, false);
+        check("menu: theme", "#E69F00".equals(plugin.looks().get(id).get("highlightColor")));
+        m.click(null, id, 11, false, false);
+        check("menu: style lines", "lines".equals(plugin.looks().get(id).get("outlineStyle")));
+        m.click(null, id, 20, false, false);
+        check("menu: particle flame", "flame".equals(plugin.looks().get(id).get("particleType")));
+        m.click(null, id, 28, false, false);
+        check("menu: size up", "1.1".equals(plugin.looks().get(id).get("particleSize")));
+        m.click(null, id, 30, true, false);
+        check("menu: spacing down", "0.2".equals(plugin.looks().get(id).get("particleSpacing")));
+        m.click(null, id, 32, false, false);
+        check("menu: time up", "14".equals(plugin.looks().get(id).get("highlightSeconds")));
+        m.click(null, id, 34, true, false);
+        check("menu: volume down", "90".equals(plugin.looks().get(id).get("soundVolume")));
+        m.click(null, id, 14, false, false);
+        m.click(null, id, 15, false, false);
+        m.click(null, id, 16, false, false);
+        Map<String, String> after = plugin.looks().get(id);
+        check("menu: toggles", "false".equals(after.get("glowThroughWalls")) && "false".equals(after.get("chatResults"))
+                && "true".equals(after.get("soundOnResults")));
+        m.click(null, id, 28, false, true);
+        check("menu: shift = server default", !plugin.looks().get(id).containsKey("particleSize"));
+        plugin.menu().fill(inv, id);
+        check("menu: shows the choice", inv.getItem(20) != null && inv.getItem(20).getItemMeta().getDisplayName().contains("»"));
+        m.click(null, id, SettingsMenu.RESET, false, false);
+        check("menu: reset to defaults", plugin.looks().get(id).isEmpty());
+        check("menu: empty slot does nothing", !m.click(null, id, 40, false, false));
+    }
+
+    private static int about(List<String> warnings, String key) {
+        int n = 0;
+        for (String w : warnings) {
+            if (w.startsWith(key + " = ")) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private static YamlConfiguration copyOfDefaults(Configuration defaults) {
+        YamlConfiguration c = new YamlConfiguration();
+        if (defaults != null) {
+            for (String k : defaults.getKeys(true)) {
+                Object v = defaults.get(k);
+                if (!(v instanceof org.bukkit.configuration.ConfigurationSection)) {
+                    c.set(k, v);
+                }
+            }
+        }
+        return c;
+    }
+
+    private static String sample(Settings.Setting s) {
+        switch (s.kind) {
+            case INT:
+                return String.valueOf((long) Math.min(s.max, s.min + 1));
+            case DOUBLE:
+                return Settings.number(Math.min(s.max, s.min + 0.25));
+            case BOOL:
+                return "true".equals(s.def) ? "false" : "true";
+            case COLOR:
+            case GLOW_COLOR:
+                return "#FF8800";
+            default:
+                return s.choices.get(s.choices.size() - 1);
+        }
+    }
+}

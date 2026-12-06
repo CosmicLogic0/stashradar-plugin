@@ -37,8 +37,31 @@ public final class Highlighter {
         this.plugin = plugin;
     }
 
+    /** 1.1.x form (default look): kept for the self-test. */
     public void show(final Player player, List<ContainerSearch.Hit> hits, int maxHighlights, int seconds, final Color color, boolean glow) {
+        Settings.Look look = Settings.effective(plugin.getConfig(), null);
+        look.outline = color.asRGB();
+        look.glow = color.asRGB();
+        look.seconds = seconds;
+        look.glowThroughWalls = glow;
+        show(player, hits, maxHighlights, look, (int) PERIOD_TICKS, 2000);
+    }
+
+    /** Last particle count per redraw, per player (self-test). */
+    final Map<UUID, Integer> lastPoints = new HashMap<UUID, Integer>();
+
+    /**
+     * Outlines the nearest results with the player's look (1.2.0): the default look draws exactly like 1.1.x
+     * (LogicLib's box); another particle, size or spacing, "lines" or "off" go through {@link Outline}.
+     */
+    public void show(final Player player, List<ContainerSearch.Hit> hits, int maxHighlights, final Settings.Look look,
+                     int updateTicks, final int budget) {
         stop(player.getUniqueId());
+        final Color color = Color.fromRGB(look.outline & 0xFFFFFF);
+        final Color glowColor = Color.fromRGB(look.glow & 0xFFFFFF);
+        final boolean glow = look.glowThroughWalls;
+        final int seconds = Math.max(1, look.seconds);
+        final long period = Math.max(5, Math.min(100, updateTicks));
         final List<ContainerSearch.Hit> shown = new ArrayList<ContainerSearch.Hit>(hits.subList(0, Math.min(hits.size(), maxHighlights)));
         if (shown.isEmpty()) {
             return;
@@ -51,7 +74,7 @@ public final class Highlighter {
             for (int i = 0; i < shown.size(); i++) {
                 ContainerSearch.Hit hit = shown.get(i);
                 if (!hit.blockType.equals("ITEM_FRAME")) {
-                    ghosts[i] = Glow.spawn(hit.world.getBlockAt(hit.x, hit.y, hit.z), color);
+                    ghosts[i] = Glow.spawn(hit.world.getBlockAt(hit.x, hit.y, hit.z), glowColor);
                     if (ghosts[i] != null) {
                         list.add(ghosts[i]);
                     }
@@ -59,7 +82,7 @@ public final class Highlighter {
             }
             glows.put(id, list);
         }
-        final long runs = Math.max(1, seconds * 20L / PERIOD_TICKS);
+        final long runs = Math.max(1, seconds * 20L / period);
         BukkitTask task = new BukkitRunnable() {
             private long count;
 
@@ -71,6 +94,7 @@ public final class Highlighter {
                     return;
                 }
                 Location eye = p.getEyeLocation();
+                int points = 0;
                 for (int i = 0; i < shown.size(); i++) {
                     ContainerSearch.Hit hit = shown.get(i);
                     if (!hit.world.equals(p.getWorld())) {
@@ -78,8 +102,16 @@ public final class Highlighter {
                     }
                     double dx = hit.x + 0.5 - eye.getX(), dy = hit.y + 0.5 - eye.getY(), dz = hit.z + 0.5 - eye.getZ();
                     double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    LogicParticles.box(p, hit.x, hit.y, hit.z, hit.x + 1, hit.y + 1, hit.z + 1, color,
-                            dist > FAR_PARTICLES ? LogicParticles.FAR : LogicParticles.NEAR);
+                    boolean far = dist > FAR_PARTICLES;
+                    if ("off".equals(look.style)) {
+                        // no outline: glow and chat only
+                    } else if (look.classic()) {
+                        LogicParticles.box(p, hit.x, hit.y, hit.z, hit.x + 1, hit.y + 1, hit.z + 1, color,
+                                far ? LogicParticles.FAR : LogicParticles.NEAR);
+                        points += 60;
+                    } else {
+                        points += Outline.box(p, hit.x, hit.y, hit.z, look, far, Math.max(0, budget - points));
+                    }
                     if (ghosts[i] != null) {
                         boolean wanted = dist > GLOW_MIN_DISTANCE;
                         if (wanted != visible[i]) {
@@ -93,7 +125,9 @@ public final class Highlighter {
                     }
                 }
             }
-        }.runTaskTimer(plugin, 0L, PERIOD_TICKS);
+                lastPoints.put(id, points);
+            }
+        }.runTaskTimer(plugin, 0L, period);
         active.put(id, task);
     }
 

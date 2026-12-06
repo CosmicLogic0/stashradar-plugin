@@ -33,6 +33,35 @@ max-highlights: 24
 # Far-away results also glow through walls (Minecraft 1.19.4+). Only the searching player sees it.
 glow-through-walls: true
 
+# ---- 1.2.0: the default look for everyone. Players can pick their own with /find settings (a chest menu).
+# How results are outlined: particles, lines (thin solid edges) or off (glow and chat only).
+outline-style: particles
+# dust (takes highlight-color), end_rod, flame, soul_fire_flame, happy_villager, crit, glow, electric_spark.
+# A particle your server version doesn't have is drawn as dust.
+particle-type: dust
+# Size of dust particles (0.3 - 4.0) and blocks between particles (0.05 - 1.0, smaller is denser).
+particle-size: 1.0
+particle-spacing: 0.25
+# Glow color (hex), or 'same' for the highlight color.
+glow-color: same
+# Color of the green words in the chat answer (hex). The messages below use &a for it.
+chat-color: '#55FF55'
+# Send the "Found ..." chat answer.
+chat-results: true
+# A short sound for the searching player when results come in, and its volume (0 - 100).
+sound-on-results: false
+sound-volume: 100
+
+# ---- 1.2.0: your limits
+# How often outlines are redrawn, in ticks (5 - 100; 20 ticks = 1 second).
+update-ticks: 10
+# Most particles sent to one player per redraw with a custom look (all outlines together).
+max-particles-per-update: 2000
+# Longest highlight time a player may choose, in seconds.
+max-highlight-seconds: 60
+# Let players choose their own look. false = everyone gets the settings above.
+allow-player-settings: true
+
 messages:
   prefix: '&8[&aStash Radar&8]'
   usage: '&7Usage: &f/find <item> [range]&7, &f/find #<tag> [range]&7, &f/find name <text> [range]'
@@ -51,3 +80,8 @@ messages:
   ender-only: '&dYou have {count} in your ender chest.'
   no-tags: '&cItem tags need Minecraft 1.13 or newer.'
   unknown-tag: '&cNo item tag called &f{input}&c.'
+  settings-off: '&7This server uses one look for everyone.'
+  settings-reset: '&7Your look is back to the server''s defaults.'
+  settings-set: '&7{setting} set to &f{value}&7.'
+  settings-bad: '&7{value} isn''t a valid {setting} ({allowed}). Nothing changed.'
+  settings-usage: '&7Usage: &f/find settings&7, &f/find settings <setting> <value>&7, &f/find settings theme <name>&7, &f/find settings reset'
