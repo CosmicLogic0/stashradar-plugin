@@ -166,6 +166,9 @@ final class SelfTest {
             Block wall = place(world, x - 2, y + 2, z + 1, Material.STONE, placed);
             ItemFrame frame = null;
             try {
+                // Since 1.17 a chunk's entities load a moment after its blocks; getEntities() waits for them, so the new
+                // frame is really in the world when the search looks for it (this check failed now and then on 1.18.2).
+                wall.getChunk().getEntities();
                 frame = world.spawn(new Location(world, x - 2, y + 2, z), ItemFrame.class);
                 frame.setItem(new ItemStack(Material.COMPASS));
                 Material shown = frame.getItem().getType();
