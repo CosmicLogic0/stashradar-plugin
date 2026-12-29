@@ -13,6 +13,10 @@ commands:
     usage: /find <item|#tag|name <text>|favorites|settings|help> [range]
     aliases: [stashfind, sfind]
     permission: stashradar.find
+  stashsync:
+    description: Used by the Stash Radar mod to show results on its HUD. Players never need to type it.
+    usage: /stashsync
+    permission: stashradar.find
   stashradar:
     description: Stash Radar admin commands.
     usage: /stashradar <help|reload>

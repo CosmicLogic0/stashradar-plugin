@@ -37,6 +37,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
     /** Each player's last search that made sense, without "/find " (for /find favorites add). */
     private final Map<UUID, String> lastQuery = new HashMap<UUID, String>();
     private SettingsMenu menu;
+    private ModLink modLink;
 
     /** LogicLib Plugin features this plugin uses (LogicParticles.FAR, safe config loading) need 0.2.0. */
     static final String NEEDS_LOGICLIB = "0.2.0";
@@ -58,6 +59,12 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         looks = new PlayerLooks(new java.io.File(getDataFolder(), "players.yml"), getLogger());
         favorites = new PlayerFavorites(new java.io.File(getDataFolder(), "favorites.yml"), getLogger());
         menu = new SettingsMenu(this);
+        modLink = new ModLink(this);
+        PluginCommand sync = getCommand("stashsync");
+        if (sync != null) {
+            sync.setExecutor(this);
+            sync.setTabCompleter(this);
+        }
         highlighter = new Highlighter(this);
         PluginCommand find = getCommand("find");
         if (find != null) {
@@ -123,6 +130,10 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         }
     }
 
+    ModLink modLink() {
+        return modLink;
+    }
+
     PlayerLooks looks() {
         return looks;
     }
@@ -145,6 +156,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         highlighter.stop(id);
         lastSearch.remove(id);
         lastQuery.remove(id);
+        modLink.forget(id);
     }
 
     Highlighter highlighter() {
@@ -157,6 +169,12 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equalsIgnoreCase("stashradar")) {
             return admin(sender, args);
+        }
+        if (command.getName().equalsIgnoreCase("stashsync")) {
+            if (sender instanceof Player && args.length > 0) {
+                modLink.sync(((Player) sender).getUniqueId(), join(Arrays.asList(args), " "), looks, config.getBoolean("allow-player-settings", true));
+            }
+            return true;
         }
         return find(sender, args);
     }
@@ -289,6 +307,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         String accent = Settings.chatCode(look.chat, LogicVersion.current().isAtLeast(1, 16, 0));
         if (hits.isEmpty()) {
             highlighter.stop(player.getUniqueId());
+            modLink.send(player, what, hits, 0);
             sound(player, look, false);
             if (!look.chatResults) {
                 return true;
@@ -312,6 +331,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         ContainerSearch.Hit nearest = hits.get(0);
         highlighter.show(player, hits, Math.max(1, config.getInt("max-highlights", 24)), look,
                 config.getInt("update-ticks", 10), config.getInt("max-particles-per-update", 2000));
+        modLink.send(player, what, hits, look.seconds);
         sound(player, look, true);
         if (!look.chatResults) {
             return true;
@@ -521,6 +541,9 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (command.getName().equalsIgnoreCase("stashsync")) {
+            return Collections.emptyList();
+        }
         if (command.getName().equalsIgnoreCase("stashradar")) {
             if (args.length == 1) {
                 List<String> out = new ArrayList<String>();

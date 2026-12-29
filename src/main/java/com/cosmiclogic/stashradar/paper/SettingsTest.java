@@ -136,6 +136,34 @@ final class SettingsTest {
                 clicks.toString().equals("|/find name ore box||/find favorites remove name ore box|"));
         ff.delete();
 
+        // 1.5.0: the mod's look and HUD data
+        UUID modder = new UUID(8, 8);
+        ModLink link = plugin.modLink();
+        plugin.looks().put(modder, new LinkedHashMap<String, String>());
+        check("mod link: nobody has the mod at first", !link.has(modder));
+        link.sync(modder, "highlightColor=#ff8800;particleType=flame;particleSize=99;bogus=1", plugin.looks(), true);
+        check("mod link: the mod's look is used, bad values dropped", link.has(modder) && plugin.looks().get(modder).size() == 2
+                && "#FF8800".equals(plugin.looks().get(modder).get("highlightColor")) && "flame".equals(plugin.looks().get(modder).get("particleType")));
+        link.sync(modder, "-", plugin.looks(), true);
+        check("mod link: no look in the mod keeps the one made here", plugin.looks().get(modder).size() == 2);
+        link.sync(modder, "outlineStyle=lines", plugin.looks(), false);
+        check("mod link: the owner can turn player looks off", plugin.looks().get(modder).size() == 2);
+        link.sync(modder, "reset", plugin.looks(), true);
+        check("mod link: reset", plugin.looks().get(modder).isEmpty());
+        link.forget(modder);
+        check("mod link: forgotten when the player leaves", !link.has(modder));
+        List<ContainerSearch.Hit> spots = new java.util.ArrayList<ContainerSearch.Hit>();
+        check("HUD data: nothing found", "stashradar.hud|v1|Oak/Log|0|0|".equals(ModLink.hud("Oak|Log", spots, 0)));
+        for (int i = 0; i < 20; i++) {
+            spots.add(new ContainerSearch.Hit(null, i, 64, -i, "CHEST", 2, i));
+        }
+        String hud = ModLink.hud("Diamond", spots, 12);
+        check("HUD data: total of everything, the 16 nearest spots", hud.startsWith("stashradar.hud|v1|Diamond|40|12|0,64,0,2;1,64,-1,2;")
+                && hud.endsWith(";15,64,-15,2") && hud.split(";").length == 16);
+        check("/stashsync is registered", plugin.getCommand("stashsync") != null && plugin.getCommand("stashsync").getExecutor() == plugin);
+        check("1.12 games can see the plugin has it", com.cosmiclogic.logiclib.paper.LogicVersion.current().isAtLeast(1, 13, 0)
+                || Bukkit.getMessenger().isIncomingChannelRegistered(plugin, ModLink.CHANNEL));
+
         // The chest menu: every button changes the look; reset clears it.
         UUID id = new UUID(7, 7);
         plugin.looks().put(id, new LinkedHashMap<String, String>());

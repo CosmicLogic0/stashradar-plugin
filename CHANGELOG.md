@@ -1,5 +1,12 @@
 # Stash Radar for Paper changelog
 
+## 1.5.0
+
+### New
+- **The mod's results HUD works on this server:** players who also have the Stash Radar mod 1.5.0 or newer can turn on its small results panel (item, how many, distance and direction to the nearest one, time left) and it now works on Paper too.
+- **Their look comes along:** the colors, particle and sound they picked in the mod's settings screen are used here. If they never changed anything in the mod, the look they made with `/find settings` stays.
+- Players without the mod notice nothing: they get the same chat answer as before. `allow-player-settings: false` still gives everyone the same look.
+
 ## 1.4.0
 
 ### New
