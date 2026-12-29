@@ -64,6 +64,9 @@ max-highlight-seconds: 60
 # Let players choose their own look. false = everyone gets the settings above.
 allow-player-settings: true
 
+# ---- 1.4.0: most favorite searches one player can save with /find favorites (0 - 50, 0 turns favorites off).
+max-favorites: 20
+
 messages:
   prefix: '&8[&aStash Radar&8]'
   usage: '&7Usage: &f/find <item> [range]&7, &f/find #<tag> [range]&7, &f/find name <text> [range]'
@@ -83,6 +86,15 @@ messages:
   ender-only: '&dYou have {count} in your ender chest.'
   no-tags: '&cItem tags need Minecraft 1.13 or newer.'
   unknown-tag: '&cNo item tag called &f{input}&c.'
+  favorites: '&7Your favorite searches (click one to search):'
+  favorites-empty: '&7No favorites yet. Search for something, then use &f/find favorites add&7.'
+  favorites-added: '&7Saved &f{search}&7. Click it any time in &f/find favorites&7.'
+  favorites-removed: '&7Removed &f{search}&7 from your favorites.'
+  favorites-full: '&7You already have {max} favorites. Remove one first.'
+  favorites-known: '&f{search} &7is already a favorite.'
+  favorites-missing: '&7That isn''t one of your favorites.'
+  favorites-usage: '&7Usage: &f/find favorites&7, &f/find favorites add [search]&7, &f/find favorites remove <number>&7, &f/find favorites <number>'
+  favorites-off: '&7Favorites are turned off on this server.'
   settings-off: '&7This server uses one look for everyone.'
   settings-reset: '&7Your look is back to the server''s defaults.'
   settings-set: '&7{setting} set to &f{value}&7.'

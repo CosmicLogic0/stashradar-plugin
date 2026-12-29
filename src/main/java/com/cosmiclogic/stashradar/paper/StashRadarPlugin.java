@@ -33,6 +33,9 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
     private Highlighter highlighter;
     private FileConfiguration config;
     private PlayerLooks looks;
+    private PlayerFavorites favorites;
+    /** Each player's last search that made sense, without "/find " (for /find favorites add). */
+    private final Map<UUID, String> lastQuery = new HashMap<UUID, String>();
     private SettingsMenu menu;
 
     /** LogicLib Plugin features this plugin uses (LogicParticles.FAR, safe config loading) need 0.2.0. */
@@ -53,6 +56,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         upgradeConfig();
         checkConfig();
         looks = new PlayerLooks(new java.io.File(getDataFolder(), "players.yml"), getLogger());
+        favorites = new PlayerFavorites(new java.io.File(getDataFolder(), "favorites.yml"), getLogger());
         menu = new SettingsMenu(this);
         highlighter = new Highlighter(this);
         PluginCommand find = getCommand("find");
@@ -140,6 +144,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         UUID id = event.getPlayer().getUniqueId();
         highlighter.stop(id);
         lastSearch.remove(id);
+        lastQuery.remove(id);
     }
 
     Highlighter highlighter() {
@@ -189,6 +194,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             LogicText.send(to, " &f/find #<tag> [range]  &7a group of items, e.g. /find #logs");
         }
         LogicText.send(to, " &f/find name <text> [range]  &7names contain the text, e.g. /find name sword");
+        LogicText.send(to, " &f/find favorites  &7save searches and repeat them with one click");
         LogicText.send(to, " &f/find settings  &7your own colors, particles and sounds");
         LogicText.send(to, "&8Range " + range + " by default, up to " + max + " blocks. "
                 + (cooldown > 0 ? "Wait " + cooldown + "s between searches. " : "")
@@ -208,6 +214,9 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             return true;
         }
         Player player = (Player) sender;
+        if (args[0].equalsIgnoreCase("favorites") || args[0].equalsIgnoreCase("favourites")) {
+            return favorites(player, Arrays.copyOfRange(args, 1, args.length));
+        }
 
         // Last argument may be a range number; everything before it is the item name ("oak log").
         int maxRange = Math.max(1, config.getInt("max-range", 32));
@@ -255,6 +264,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             what = ItemNames.pretty(item);
         }
 
+        lastQuery.put(player.getUniqueId(), join(Arrays.asList(args), " "));
         if (!player.hasPermission("stashradar.bypass.cooldown")) {
             long cooldownMs = Math.max(0, config.getInt("cooldown-seconds", 5)) * 1000L;
             Long last = lastSearch.get(player.getUniqueId());
@@ -338,6 +348,94 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 // never break a search over a sound
             }
         }
+    }
+
+    // ---------------------------------------------------------------- /find favorites
+
+    PlayerFavorites favorites() {
+        return favorites;
+    }
+
+    private boolean favorites(Player player, String[] args) {
+        int max = config.getInt("max-favorites", 20);
+        if (max <= 0) {
+            msg(player, "favorites-off", "&7Favorites are turned off on this server.");
+            return true;
+        }
+        UUID id = player.getUniqueId();
+        List<String> mine = favorites.get(id);
+        String last = PlayerFavorites.clean(lastQuery.get(id));
+        if (args.length == 0) {
+            if (mine.isEmpty() && last == null) {
+                msg(player, "favorites-empty", "&7No favorites yet. Search for something, then use &f/find favorites add&7.");
+                return true;
+            }
+            msg(player, "favorites", "&7Your favorite searches (click one to search):");
+            for (String q : mine) {
+                player.spigot().sendMessage(PlayerFavorites.line(q));
+            }
+            if (last != null && !mine.contains(last)) {
+                player.spigot().sendMessage(PlayerFavorites.saveLine(last));
+            }
+            return true;
+        }
+        String rest = join(Arrays.asList(args).subList(1, args.length), " ");
+        if (args[0].equalsIgnoreCase("add")) {
+            String q = args.length > 1 ? PlayerFavorites.clean(rest) : last;
+            if (q == null) {
+                msg(player, "favorites-usage", "&7Usage: &f/find favorites&7, &f/find favorites add [search]&7, &f/find favorites remove <number>&7, &f/find favorites <number>");
+            } else if (mine.contains(q)) {
+                msg(player, "favorites-known", "&f{search} &7is already a favorite.", "{search}", q);
+            } else if (favorites.add(id, q, max)) {
+                msg(player, "favorites-added", "&7Saved &f{search}&7. Click it any time in &f/find favorites&7.", "{search}", q);
+            } else {
+                msg(player, "favorites-full", "&7You already have {max} favorites. Remove one first.", "{max}", String.valueOf(max));
+            }
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("remove") && args.length > 1) {
+            String gone = favorites.remove(id, rest);
+            if (gone == null) {
+                msg(player, "favorites-missing", "&7That isn't one of your favorites.");
+            } else {
+                msg(player, "favorites-removed", "&7Removed &f{search}&7 from your favorites.", "{search}", gone);
+            }
+            return true;
+        }
+        if (args.length == 1 && args[0].matches("\\d+")) {
+            String q = PlayerFavorites.pick(mine, args[0]);
+            if (q == null) {
+                msg(player, "favorites-missing", "&7That isn't one of your favorites.");
+                return true;
+            }
+            String[] words = q.split(" ");
+            return words[0].toLowerCase().startsWith("favo") ? true : find(player, words);
+        }
+        msg(player, "favorites-usage", "&7Usage: &f/find favorites&7, &f/find favorites add [search]&7, &f/find favorites remove <number>&7, &f/find favorites <number>");
+        return true;
+    }
+
+    private List<String> favoritesTab(CommandSender sender, String[] args) {
+        List<String> out = new ArrayList<String>();
+        List<String> mine = sender instanceof Player ? favorites.get(((Player) sender).getUniqueId()) : new ArrayList<String>();
+        if (args.length == 2) {
+            out.addAll(Arrays.asList("add", "remove"));
+        }
+        if (args.length == 2 || (args.length == 3 && args[1].equalsIgnoreCase("remove"))) {
+            for (int i = 1; i <= mine.size(); i++) {
+                out.add(String.valueOf(i));
+            }
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("add")) {
+            return ItemNames.suggest(args[2], 40);
+        }
+        String typed = args[args.length - 1].toLowerCase();
+        List<String> fits = new ArrayList<String>();
+        for (String s : out) {
+            if (s.startsWith(typed)) {
+                fits.add(s);
+            }
+        }
+        return fits;
     }
 
     // ---------------------------------------------------------------- /find settings
@@ -440,13 +538,16 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 return Tags.suggest(args[0], 40);
             }
             List<String> out = new ArrayList<String>();
-            for (String s : new String[]{"help", "name", "settings"}) {
+            for (String s : new String[]{"help", "name", "favorites", "settings"}) {
                 if (!args[0].isEmpty() && s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
             }
             out.addAll(ItemNames.suggest(args[0], 40));
             return out;
+        }
+        if (args[0].equalsIgnoreCase("favorites") || args[0].equalsIgnoreCase("favourites")) {
+            return favoritesTab(sender, args);
         }
         if (args[0].equalsIgnoreCase("settings")) {
             return settingsTab(args);

@@ -108,6 +108,34 @@ final class SettingsTest {
                 && !pl.get(new UUID(1, 1)).containsKey("particleSize") && pl.size() == 1);
         f.delete();
 
+        // 1.4.0: favorites.yml: saved in order, read back, bad entries skipped, limit, remove by number or text
+        File ff = new File(plugin.getDataFolder(), "favorites-selftest.yml");
+        YamlConfiguration fy = new YamlConfiguration();
+        fy.set(new UUID(1, 1).toString(), java.util.Arrays.asList("diamond", "  name   ore box ", "diamond", ""));
+        fy.set("not-a-uuid", java.util.Arrays.asList("dirt"));
+        fy.save(ff);
+        PlayerFavorites fav = new PlayerFavorites(ff, plugin.getLogger());
+        UUID one = new UUID(1, 1), two = new UUID(2, 2);
+        check("favorites file: read, cleaned, no doubles", fav.get(one).equals(java.util.Arrays.asList("diamond", "name ore box")));
+        check("favorite added", fav.add(one, "#logs 24", 3) && !fav.add(one, "#logs 24", 9));
+        check("favorites limit", !fav.add(one, "dirt", 3) && fav.get(one).size() == 3);
+        check("favorites are per player", fav.get(two).isEmpty() && fav.add(two, "torch", 3) && !fav.get(one).contains("torch"));
+        check("favorite removed by number and by text", "diamond".equals(fav.remove(one, "1")) && "#logs 24".equals(fav.remove(one, "#logs 24"))
+                && fav.remove(one, "7") == null && fav.remove(one, "gold") == null);
+        check("favorites kept after a restart", new PlayerFavorites(ff, plugin.getLogger()).get(one).equals(java.util.Arrays.asList("name ore box")));
+        check("a favorite can't be too long or hold color codes", PlayerFavorites.clean(new String(new char[101]).replace('\0', 'a')) == null
+                && "a b".equals(PlayerFavorites.clean("a\u00a7\nb")));
+        net.md_5.bungee.api.chat.BaseComponent[] row = PlayerFavorites.line("name ore box");
+        StringBuilder clicks = new StringBuilder();
+        for (net.md_5.bungee.api.chat.BaseComponent part : row) {
+            if (part.getClickEvent() != null && clicks.indexOf("|" + part.getClickEvent().getValue() + "|") < 0) {
+                clicks.append('|').append(part.getClickEvent().getValue()).append('|');
+            }
+        }
+        check("favorite line runs and removes the search (" + clicks + ")",
+                clicks.toString().equals("|/find name ore box||/find favorites remove name ore box|"));
+        ff.delete();
+
         // The chest menu: every button changes the look; reset clears it.
         UUID id = new UUID(7, 7);
         plugin.looks().put(id, new LinkedHashMap<String, String>());

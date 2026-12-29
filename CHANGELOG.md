@@ -1,5 +1,13 @@
 # Stash Radar for Paper changelog
 
+## 1.4.0
+
+### New
+- **Favorite searches:** `/find favorites` shows the searches you saved. Click one to search again, or click the x to remove it. The list also offers to save your last search with one click.
+- `/find favorites add` saves your last search, `/find favorites add name ore box` saves any search (a range at the end is kept too), `/find favorites 1` repeats the first one, and `/find favorites remove 1` removes it. All with tab-complete.
+- Favorites are saved per player in `plugins/StashRadar/favorites.yml` and stay after a restart.
+- **Server owners:** `max-favorites` in `config.yml` sets how many a player can save (20 by default, 0 turns favorites off). It's added to your file automatically.
+
 ## 1.3.0
 
 ### New

@@ -184,7 +184,8 @@ final class Settings {
             s("update-ticks", Kind.INT, 5, 100, "10"),
             s("max-particles-per-update", Kind.INT, 50, 4000, "2000"),
             s("max-highlight-seconds", Kind.INT, 1, 600, "60"),
-            s("allow-player-settings", Kind.BOOL, 0, 0, "true")));
+            s("allow-player-settings", Kind.BOOL, 0, 0, "true"),
+            s("max-favorites", Kind.INT, 0, 50, "20")));
 
     /** A player's own look (/find settings). Missing key = the server's default. */
     static final List<Setting> LOOK = Collections.unmodifiableList(Arrays.asList(
