@@ -26,6 +26,9 @@ search-item-frames: true
 search-dropped-items: true
 # Also tell players how many they have in their own ender chest.
 search-ender-chest: true
+# Don't show containers the player can't open because they're in someone else's claim or region.
+# Works with GriefPrevention and WorldGuard. Players with stashradar.bypass.claims find them anyway.
+skip-claimed-containers: true
 
 # How long the particle outlines stay visible, and their color (hex).
 highlight-seconds: 12

@@ -119,6 +119,20 @@ final class SelfTest {
             expectTrue(problems, "direction text (south)",
                     "south".equals(StashRadarPlugin.direction(from, diamonds.get(0))));
 
+            // 1.6.0: containers in other players' claims, with a real claim when a claim plugin is installed.
+            if (plugin instanceof StashRadarPlugin) {
+                checks += ClaimsTest.run((StashRadarPlugin) plugin, from, chest, options, expectedDiamondContainers, problems);
+            }
+            final Block closed = chest;
+            checks++;
+            expect(problems, "a container the player may not open is skipped", expectedDiamondContainers - 1,
+                    ContainerSearch.search(from, ContainerSearch.of(Material.DIAMOND), 8, options.openableBy(new ContainerSearch.Access() {
+                        @Override
+                        public boolean canOpen(Block block) {
+                            return !block.equals(closed);
+                        }
+                    })).size());
+
             // Locked containers are skipped unless the player has stashradar.bypass.locked.
             Block locked = place(world, x, y, z - 6, Material.CHEST, placed);
             inventory(locked).addItem(new ItemStack(Material.DIAMOND, 1));
@@ -277,8 +291,8 @@ final class SelfTest {
             }
 
             checks++;
-            expectTrue(problems, "LogicLib Plugin version check", !StashRadarPlugin.logicLibIsNewEnough("0.1.0")
-                    && StashRadarPlugin.logicLibIsNewEnough("0.2.0") && StashRadarPlugin.logicLibIsNewEnough("0.10.1"));
+            expectTrue(problems, "LogicLib Plugin version check", !StashRadarPlugin.logicLibIsNewEnough("0.2.0")
+                    && StashRadarPlugin.logicLibIsNewEnough("0.3.0") && StashRadarPlugin.logicLibIsNewEnough("0.10.1"));
             org.bukkit.configuration.MemoryConfiguration old = new org.bukkit.configuration.MemoryConfiguration();
             old.set("containers", new ArrayList<String>(Arrays.asList("CHEST", "BARREL")));
             org.bukkit.configuration.MemoryConfiguration barrelsOnly = new org.bukkit.configuration.MemoryConfiguration();
@@ -304,6 +318,8 @@ final class SelfTest {
             expectTrue(problems, "stashradar.bypass.cooldown is op only", permDefault("stashradar.bypass.cooldown") == PermissionDefault.OP);
             checks++;
             expectTrue(problems, "stashradar.bypass.locked is op only", permDefault("stashradar.bypass.locked") == PermissionDefault.OP);
+            checks++;
+            expectTrue(problems, "stashradar.bypass.claims is op only", permDefault("stashradar.bypass.claims") == PermissionDefault.OP);
             checks++;
             expectTrue(problems, "stashradar.admin is op only", permDefault("stashradar.admin") == PermissionDefault.OP);
             checks++;

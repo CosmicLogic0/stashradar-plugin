@@ -1,5 +1,15 @@
 # Stash Radar for Paper changelog
 
+## 1.6.0
+
+### New
+- **Respects claims:** on servers with **GriefPrevention** or **WorldGuard**, `/find` no longer shows containers the player can't open because they're in someone else's claim or region. Players you trust in your claim still find your chests. Tested with both plugins on Minecraft 1.20.1, 1.21.11 and 26.3.
+- **Server owners:** `skip-claimed-containers` in `config.yml` turns this off. It's on by default and is added to your file automatically. Players with `stashradar.bypass.claims` (op) find everything, like before. Servers without a claim plugin notice nothing.
+
+### Improved
+- Outlines in another particle, size or spacing are now drawn by LogicLib Plugin, so all my plugins share the same particle code. They look the same.
+- **Needs LogicLib Plugin 0.3.0 or newer.** With an older one the plugin turns itself off and the log says what to download.
+
 ## 1.5.0
 
 ### New

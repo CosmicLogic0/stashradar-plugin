@@ -3,6 +3,7 @@ version: '${version}'
 main: com.cosmiclogic.stashradar.paper.StashRadarPlugin
 api-version: '1.13'
 depend: [LogicLib]
+softdepend: [GriefPrevention, WorldGuard]
 author: CosmicLogic
 website: https://www.curseforge.com/minecraft/bukkit-plugins/stash-radar
 description: Find which nearby chest, barrel or shulker box has your item.
@@ -31,6 +32,9 @@ permissions:
     default: op
   stashradar.bypass.locked:
     description: Also search containers locked with a key/lock.
+    default: op
+  stashradar.bypass.claims:
+    description: Also search containers in other players' claims.
     default: op
   stashradar.admin:
     description: /stashradar reload.

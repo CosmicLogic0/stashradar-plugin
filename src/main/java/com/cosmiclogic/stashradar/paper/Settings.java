@@ -168,6 +168,7 @@ final class Settings {
             s("search-item-frames", Kind.BOOL, 0, 0, "true"),
             s("search-dropped-items", Kind.BOOL, 0, 0, "true"),
             s("search-ender-chest", Kind.BOOL, 0, 0, "true"),
+            s("skip-claimed-containers", Kind.BOOL, 0, 0, "true"),
             s("highlight-seconds", Kind.INT, 1, 600, "12"),
             s("highlight-color", Kind.COLOR, 0, 0, "#3CFF7A"),
             s("max-highlights", Kind.INT, 1, 256, "24"),

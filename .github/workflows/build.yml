@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  LOGICLIB: "0.2.0"   # read-only dependency, taken from CosmicLogic0/logiclib-paper branch "dist"
+  LOGICLIB: "0.3.0"   # read-only dependency, taken from CosmicLogic0/logiclib-paper branch "dist"
 
 jobs:
   build:
@@ -110,17 +110,53 @@ jobs:
           missing = [w for w in want if not re.search(w, t, re.M)]
           print(t[:900]); print('missing:', missing); sys.exit(1 if missing else 0)
           PY
-          # 2) LogicLib Plugin 0.1.0: Stash Radar must say it needs 0.2.0 and turn itself off (no errors).
+          # 2) LogicLib Plugin 0.1.0: Stash Radar must say it needs 0.3.0 and turn itself off (no errors).
           curl -fsSL -o server/plugins/logiclib-paper.jar "https://raw.githubusercontent.com/CosmicLogic0/logiclib-paper/dist/logiclib-paper-0.1.0.jar"
           mv server/server.log server/server-upgrade.log
-          CHECK_PATTERN="xxxx-nothing" ci/server-test.sh server "Stash Radar needs LogicLib Plugin 0.2.0 or newer" \
+          CHECK_PATTERN="xxxx-nothing" ci/server-test.sh server "Stash Radar needs LogicLib Plugin 0.3.0 or newer" \
             -- java -Xmx1500M -jar paper.jar nogui | tail -3
           if grep -Ei "exception|NoSuchMethod|NoClassDef" server/server.log | grep -i stashradar; then echo "::error::errors with the old LogicLib Plugin"; exit 1; fi
+
+  # The same self-test with real claim plugins: a stranger must not find the chest in someone's claim or region.
+  claims-test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: "1.20.1", java: 17 }
+          - { mc: "1.21.11", java: 21 }
+          - { mc: "26.3", java: 25 }
+    name: claims-test (${{ matrix.mc }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: stashradar-paper-jar
+          path: jars
+      - name: Download Paper ${{ matrix.mc }}, GriefPrevention and WorldGuard
+        run: |
+          mkdir -p server/plugins && cd server
+          bash ../ci/get-paper.sh "${{ matrix.mc }}"
+          find ../jars -name "stashradar-paper-*.jar" ! -name "*-sources.jar" -exec cp {} plugins/ \;
+          curl -fsSL -o plugins/logiclib-paper.jar "https://raw.githubusercontent.com/CosmicLogic0/logiclib-paper/dist/logiclib-paper-${LOGICLIB}.jar"
+          bash ../ci/get-claims.sh "${{ matrix.mc }}" plugins
+      - name: Search as the owner and as a stranger
+        run: |
+          TEST_COMMANDS="stashradar selftest" bash ci/server-test.sh server \
+            "Claims checked with \[GriefPrevention, WorldGuard\]" \
+            "Stash Radar self-test PASSED" \
+            -- java -Xmx1500M -jar paper.jar nogui
 
   # After every test passes: print the jar's checksum and base64 so Claude
   # (whose workspace can't download artifacts) can take the exact tested jar.
   export:
-    needs: [paper-test]
+    needs: [paper-test, claims-test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

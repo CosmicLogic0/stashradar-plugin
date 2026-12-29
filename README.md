@@ -12,6 +12,7 @@
 | `/find <item> [range]` (aliases `/stashfind`, `/sfind`) | `stashradar.find` | everyone |
 | no cooldown | `stashradar.bypass.cooldown` | op |
 | also search locked containers | `stashradar.bypass.locked` | op |
+| also search containers in other players' claims | `stashradar.bypass.claims` | op |
 | `/stashradar reload` | `stashradar.admin` | op |
 
 Item names: `diamond`, `minecraft:diamond`, `oak log` and partial names (`netherite_ingo`) all work, with tab-complete.

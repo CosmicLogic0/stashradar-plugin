@@ -25,12 +25,18 @@ Matching containers get a particle outline for a few seconds, sent to that one p
 "Found 23 Diamond in 3 containers. Nearest: 6 blocks north-east." The 3 nearest containers are listed with their coordinates.
 
 ### 📦 Looks inside shulker boxes, item frames and the ender chest
-Placed shulker boxes and shulker box items stored in chests both count. Items in **item frames** are found too, the answer says how many are in the player's own **ender chest**, and **copper chests** (1.21.9+) are searched.
+Placed shulker boxes and shulker box items stored in chests both count. Items in **item frames** and **lying on the ground** are found too, the answer says how many are in the player's own **ender chest**, and **copper chests** (1.21.9+) are searched.
 
 ### 🛡️ Fair by default
 The server reads the real containers in chunks that are already loaded (it never loads chunks). Locked containers are skipped unless a player has the bypass permission. A cooldown stops spam.
 
-### 🎨 Every player picks their own look (new in 1.2.0)
+### 🏠 Respects claims
+With **GriefPrevention** or **WorldGuard** on the server, `/find` skips containers the player can't open because they're in someone else's claim or region. Turn it off with `skip-claimed-containers: false`.
+
+### ⭐ Favorite searches
+`/find favorites` lists the searches a player saved. One click searches again.
+
+### 🎨 Every player picks their own look 
 `/find settings` opens a chest menu: color themes (including a **color-blind safe** one), outline style (particles, thin lines or off), the particle (dust, end rod, flame, soul flame, happy villager, crit, glow, spark), size, spacing, highlight time, glow on or off, the chat answer, and a sound with its own volume. Any exact color with `/find settings highlightColor #FF8800`. Choices are saved per player.
 
 ### ⚙️ You set the limits
@@ -40,14 +46,16 @@ Range, max range, cooldown, which containers are searched, item frames, ender ch
 - `/find diamond [range]`, `/find name sword`, `/find #logs`, `/find help` (also `/stashfind`, `/sfind`): permission `stashradar.find`, everyone
 - `/find settings`: the player's own look (chest menu); `/find settings <setting> <value>`, `/find settings theme <name>`, `/find settings reset`
 - No cooldown: `stashradar.bypass.cooldown`, op
+- `/find favorites`: your saved searches; `/find favorites add`, `/find favorites remove 1`
 - Also search locked containers: `stashradar.bypass.locked`, op
+- Also search containers in other players' claims: `stashradar.bypass.claims`, op
 - `/stashradar reload`: `stashradar.admin`, op. `/stashradar help` lists the server commands.
 
 ## 📦 Requirements
 - **Paper** 1.12.2, 1.16.5, 1.18.2, 1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1, 26.2, 26.3, 26.4, 26.4.1 (every one tested on a real server)
-- **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.2.0 or newer** (shared code for my plugins). The plugin won't start without it.
+- **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.3.0 or newer** (shared code for my plugins). The plugin won't start without it.
 - Item tags need Minecraft 1.13+, the glow through walls needs 1.19.4+. Older versions get everything else.
-- What's different from the mod: no search screen (tab-complete instead), no results HUD, and no modded containers. Everything else works the same.
+- What's different from the mod: no search screen (tab-complete instead) and no modded containers. Everything else works the same. Players who also have the Stash Radar mod 1.5.0 or newer can use its results HUD on your server.
 
 Source and bug reports: https://github.com/CosmicLogic0/stashradar-plugin
 

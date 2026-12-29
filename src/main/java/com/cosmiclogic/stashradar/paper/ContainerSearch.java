@@ -4,6 +4,7 @@ import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
 import org.bukkit.block.Lockable;
@@ -52,6 +53,11 @@ public final class ContainerSearch {
         }
     }
 
+    /** Which containers the searching player may open (1.6.0, see {@link Claims}). */
+    public interface Access {
+        boolean canOpen(Block block);
+    }
+
     /** Settings for one search. */
     public static final class Options {
         public final List<String> containers;
@@ -59,8 +65,20 @@ public final class ContainerSearch {
         public final boolean includeLocked;
         public final boolean itemFrames;
         public final boolean dropped;
+        /** Null = every container. */
+        public final Access access;
 
         public Options(List<String> containers, boolean insideShulkerItems, boolean includeLocked, boolean itemFrames, boolean dropped) {
+            this(containers, insideShulkerItems, includeLocked, itemFrames, dropped, null);
+        }
+
+        /** The same settings, but only containers this player may open. */
+        Options openableBy(Access access) {
+            return new Options(containers, insideShulkerItems, includeLocked, itemFrames, dropped, access);
+        }
+
+        private Options(List<String> containers, boolean insideShulkerItems, boolean includeLocked, boolean itemFrames, boolean dropped,
+                        Access access) {
             List<String> upper = new ArrayList<String>();
             for (String c : containers) {
                 upper.add(c.trim().toUpperCase(Locale.ROOT));
@@ -70,6 +88,7 @@ public final class ContainerSearch {
             this.includeLocked = includeLocked;
             this.itemFrames = itemFrames;
             this.dropped = dropped;
+            this.access = access;
         }
     }
 
@@ -187,7 +206,8 @@ public final class ContainerSearch {
                         continue;
                     }
                     int count = count(inventory.getContents(), item, options.insideShulkerItems, 0);
-                    if (count > 0) {
+                    // Asked last, so the claim plugin is only bothered about containers that have the item.
+                    if (count > 0 && (options.access == null || options.access.canOpen(state.getBlock()))) {
                         hits.add(new Hit(world, state.getX(), state.getY(), state.getZ(), type, count, Math.sqrt(distSq)));
                     }
                 }

@@ -39,8 +39,8 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
     private SettingsMenu menu;
     private ModLink modLink;
 
-    /** LogicLib Plugin features this plugin uses (LogicParticles.FAR, safe config loading) need 0.2.0. */
-    static final String NEEDS_LOGICLIB = "0.2.0";
+    /** LogicLib Plugin features this plugin uses (particle types and sizes in LogicParticles) need 0.3.0. */
+    static final String NEEDS_LOGICLIB = "0.3.0";
     /** config.yml layout this version writes. 2 = Stash Radar 1.1.0. */
     static final int CONFIG_VERSION = 2;
 
@@ -301,7 +301,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         Location eye = player.getEyeLocation();
         boolean inside = config.getBoolean("search-inside-shulker-items", true);
         List<ContainerSearch.Hit> hits = ContainerSearch.search(eye, match, range,
-                options(player.hasPermission("stashradar.bypass.locked")));
+                options(player.hasPermission("stashradar.bypass.locked")).openableBy(access(player)));
         int ender = config.getBoolean("search-ender-chest", true) ? ContainerSearch.count(player.getEnderChest(), match, inside) : 0;
         Settings.Look look = Settings.effective(config, looks.get(player.getUniqueId()));
         String accent = Settings.chatCode(look.chat, LogicVersion.current().isAtLeast(1, 16, 0));
@@ -528,6 +528,12 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             ids.add(t.id);
         }
         return join(ids, ", ");
+    }
+
+    /** Null = every container: the setting is off, the player has the bypass permission, or no claim plugin runs. */
+    ContainerSearch.Access access(Player player) {
+        return !config.getBoolean("skip-claimed-containers", true) || player.hasPermission("stashradar.bypass.claims")
+                ? null : Claims.of(player, getLogger());
     }
 
     ContainerSearch.Options options(boolean includeLocked) {
