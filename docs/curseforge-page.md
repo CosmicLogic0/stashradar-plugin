@@ -8,7 +8,7 @@ Your players lose things in chests all the time. **Stash Radar Plugin** lets the
 
 ---
 
-🧩 **One jar for Paper 1.12.2 to 26.3.**
+🧩 **One jar for Paper 1.12.2 to 26.4.1.**
 
 ## 🔥 What it does
 
@@ -44,7 +44,7 @@ Range, max range, cooldown, which containers are searched, item frames, ender ch
 - `/stashradar reload`: `stashradar.admin`, op. `/stashradar help` lists the server commands.
 
 ## 📦 Requirements
-- **Paper** 1.12.2, 1.16.5, 1.18.2, 1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1, 26.2, 26.3 (every one tested on a real server)
+- **Paper** 1.12.2, 1.16.5, 1.18.2, 1.19.2, 1.20.1, 1.21.1, 1.21.11, 26.1, 26.2, 26.3, 26.4, 26.4.1 (every one tested on a real server)
 - **Requires [LogicLib Plugin](https://www.curseforge.com/minecraft/bukkit-plugins/logiclib-plugin) 0.2.0 or newer** (shared code for my plugins). The plugin won't start without it.
 - Item tags need Minecraft 1.13+, the glow through walls needs 1.19.4+. Older versions get everything else.
 - What's different from the mod: no search screen (tab-complete instead), no results HUD, and no modded containers. Everything else works the same.

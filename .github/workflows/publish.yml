@@ -20,11 +20,11 @@ on:
       display_name:
         description: "File name shown on CurseForge"
         type: string
-        default: "Stash Radar Plugin 1.2.0 for Paper 1.12.2-26.3"
+        default: "Stash Radar Plugin 1.2.0 for Paper 1.12.2-26.4.1"
       versions:
         description: "Bukkit game versions (names as CurseForge lists them)"
         type: string
-        default: "1.12 1.16 1.18.2 1.19.2 1.20.1 1.21.1 1.21.11 26.1.2 26.2 26.3"
+        default: "1.12 1.16 1.18.2 1.19.2 1.20.1 1.21.1 1.21.11 26.1.2 26.2 26.3 26.4 26.4.1"
       dependency:
         description: "Required dependency slug"
         type: string
