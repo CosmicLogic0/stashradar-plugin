@@ -38,12 +38,22 @@ final class Glow {
     }
 
     /** Spawns the hidden, glowing copy of a container block, or returns null if that isn't possible here. */
-    static Entity spawn(Block block, final Color color) {
+    static Entity spawn(Block block, Color color) {
+        return spawn(block, color, false);
+    }
+
+    /** A small glowing glass box at the bottom of a block, around items lying on the ground (1.3.0). */
+    static Entity spawnSmall(Block block, Color color) {
+        return spawn(block, color, true);
+    }
+
+    private static Entity spawn(Block block, final Color color, final boolean small) {
         if (!supported()) {
             return null;
         }
         try {
-            final Object data = Block.class.getMethod("getBlockData").invoke(block);
+            final Object data = small ? org.bukkit.Material.class.getMethod("createBlockData").invoke(org.bukkit.Material.GLASS)
+                    : Block.class.getMethod("getBlockData").invoke(block);
             World world = block.getWorld();
             Location at = block.getLocation();
             Class<?> consumerType = SPAWN.getParameterTypes()[2];
@@ -60,7 +70,11 @@ final class Glow {
                     call(BLOCK_DISPLAY, e, "setGlowColorOverride", new Class<?>[]{Color.class}, color);
                     // A display sitting inside a block gets light level 0 there and drew as a black box. Shrink it a
                     // little so the real block hides it (only the glow outline shows) and light it fully anyway.
-                    hideInside(e);
+                    if (small) {
+                        place(e, 0.3f, 0.02f, 0.4f);
+                    } else {
+                        place(e, 0.02f, 0.02f, 0.96f);
+                    }
                     ((Entity) e).setGlowing(true);
                     return null;
                 }
@@ -71,14 +85,14 @@ final class Glow {
         }
     }
 
-    /** Scale 0.96 around the block's center, full brightness. Reflection: JOML and Display exist from 1.19.4. */
-    private static void hideInside(Object display) {
+    /** Size and place inside the block, full brightness. Reflection: JOML and Display exist from 1.19.4. */
+    private static void place(Object display, float side, float up, float size) {
         try {
             Class<?> v = Class.forName("org.joml.Vector3f");
             Class<?> q = Class.forName("org.joml.Quaternionf");
             Class<?> tr = Class.forName("org.bukkit.util.Transformation");
-            Object move = v.getConstructor(float.class, float.class, float.class).newInstance(0.02f, 0.02f, 0.02f);
-            Object scale = v.getConstructor(float.class, float.class, float.class).newInstance(0.96f, 0.96f, 0.96f);
+            Object move = v.getConstructor(float.class, float.class, float.class).newInstance(side, up, side);
+            Object scale = v.getConstructor(float.class, float.class, float.class).newInstance(size, size, size);
             Object transformation = tr.getConstructor(v, q, v, q).newInstance(move, q.getConstructor().newInstance(), scale,
                     q.getConstructor().newInstance());
             Class<?> displayType = Class.forName("org.bukkit.entity.Display");

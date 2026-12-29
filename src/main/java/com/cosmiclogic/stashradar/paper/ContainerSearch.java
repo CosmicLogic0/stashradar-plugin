@@ -9,6 +9,7 @@ import org.bukkit.block.Chest;
 import org.bukkit.block.Lockable;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -19,8 +20,10 @@ import org.bukkit.inventory.meta.ItemMeta;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * The actual search. Runs on the server thread and only looks at chunks that are already loaded,
@@ -55,8 +58,9 @@ public final class ContainerSearch {
         public final boolean insideShulkerItems;
         public final boolean includeLocked;
         public final boolean itemFrames;
+        public final boolean dropped;
 
-        public Options(List<String> containers, boolean insideShulkerItems, boolean includeLocked, boolean itemFrames) {
+        public Options(List<String> containers, boolean insideShulkerItems, boolean includeLocked, boolean itemFrames, boolean dropped) {
             List<String> upper = new ArrayList<String>();
             for (String c : containers) {
                 upper.add(c.trim().toUpperCase(Locale.ROOT));
@@ -65,6 +69,7 @@ public final class ContainerSearch {
             this.insideShulkerItems = insideShulkerItems;
             this.includeLocked = includeLocked;
             this.itemFrames = itemFrames;
+            this.dropped = dropped;
         }
     }
 
@@ -112,10 +117,30 @@ public final class ContainerSearch {
         return inventory == null ? 0 : count(inventory.getContents(), match, insideShulkerItems, 0);
     }
 
+    /** The "container" of items lying on the ground (1.3.0). */
+    static final String GROUND = "DROPPED_ITEM";
+
+    /** How many of the results are items on the ground. */
+    static int onGround(List<Hit> hits) {
+        int n = 0;
+        for (Hit hit : hits) {
+            n += GROUND.equals(hit.blockType) ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** "2 containers", "1 spot on the ground" or "2 containers and 1 spot on the ground". */
+    static String places(List<Hit> hits) {
+        int ground = onGround(hits), containers = hits.size() - ground;
+        String c = containers + (containers == 1 ? " container" : " containers");
+        String g = ground + (ground == 1 ? " spot" : " spots") + " on the ground";
+        return ground == 0 ? c : containers == 0 ? g : c + " and " + g;
+    }
+
     private ContainerSearch() {
     }
 
-    /** All containers (and item frames) within {@code range} blocks of {@code center} with matching items, nearest first. */
+    /** All containers, item frames and dropped items within {@code range} blocks of {@code center} with matching items, nearest first. */
     public static List<Hit> search(Location center, Matcher item, int range, Options options) {
         List<Hit> hits = new ArrayList<Hit>();
         World world = center.getWorld();
@@ -182,6 +207,28 @@ public final class ContainerSearch {
                     hits.add(new Hit(world, at.getBlockX(), at.getBlockY(), at.getBlockZ(), "ITEM_FRAME", count, Math.sqrt(distSq)));
                 }
             }
+        }
+        if (options.dropped) {
+            // Everything lying in the same block is one result (a broken chest leaves dozens of stacks).
+            Map<String, Hit> piles = new LinkedHashMap<String, Hit>();
+            for (Entity entity : world.getNearbyEntities(center, range, range, range)) {
+                if (!(entity instanceof Item) || !entity.isValid()) {
+                    continue;
+                }
+                Location at = entity.getLocation();
+                double dx = at.getX() - cx, dy = at.getY() - cy, dz = at.getZ() - cz;
+                ItemStack stack = ((Item) entity).getItemStack();
+                int count = stack == null || dx * dx + dy * dy + dz * dz > rangeSq ? 0
+                        : count(new ItemStack[]{stack}, item, options.insideShulkerItems, 0);
+                if (count > 0) {
+                    int x = at.getBlockX(), y = at.getBlockY(), z = at.getBlockZ();
+                    double bx = x + 0.5 - cx, by = y + 0.5 - cy, bz = z + 0.5 - cz;
+                    Hit before = piles.get(x + " " + y + " " + z);
+                    piles.put(x + " " + y + " " + z, new Hit(world, x, y, z, GROUND, count + (before == null ? 0 : before.count),
+                            Math.sqrt(bx * bx + by * by + bz * bz)));
+                }
+            }
+            hits.addAll(piles.values());
         }
         Collections.sort(hits, new Comparator<Hit>() {
             @Override

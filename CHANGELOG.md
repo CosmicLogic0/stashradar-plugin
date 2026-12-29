@@ -1,5 +1,12 @@
 # Stash Radar for Paper changelog
 
+## 1.3.0
+
+### New
+- **Items on the ground:** `/find` now also finds items that were dropped nearby, for example after a creeper blew up a chest. They get an outline and (on 1.19.4+) a small glowing box through walls, and the chat answer says "3 containers and 1 spot on the ground". Items in the same block count as one spot.
+- **Server owners:** `search-dropped-items` in `config.yml` turns this off. It's on by default and is added to your file automatically.
+- The `found` message can use `{places}` for that text. A message you already changed keeps working: `{containers}` still counts every result.
+
 ## 1.2.0: make it yours
 
 ### New

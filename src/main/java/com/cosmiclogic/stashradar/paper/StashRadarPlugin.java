@@ -169,7 +169,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             // The bundled default container list, not the server's own (an owner may have changed it).
             List<String> defaults = getConfig().getDefaults() != null ? getConfig().getDefaults().getStringList("containers")
                     : Arrays.asList("CHEST", "TRAPPED_CHEST", "BARREL", "SHULKER_BOX", "COPPER_CHEST");
-            SelfTest.run(this, new ContainerSearch.Options(defaults, true, true, true));
+            SelfTest.run(this, new ContainerSearch.Options(defaults, true, true, true, true));
             return true;
         }
         LogicText.send(sender, prefix(), "&7Stash Radar " + getDescription().getVersion() + " server commands:");
@@ -183,7 +183,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         int range = config.getInt("range", 16);
         int max = Math.max(1, config.getInt("max-range", 32));
         int cooldown = config.getInt("cooldown-seconds", 5);
-        LogicText.send(to, prefix(), "&7finds items in nearby chests, barrels and shulker boxes.");
+        LogicText.send(to, prefix(), "&7finds items in nearby chests, barrels and shulker boxes, and on the ground.");
         LogicText.send(to, " &f/find <item> [range]  &7e.g. /find diamond or /find oak log 24");
         if (Tags.supported()) {
             LogicText.send(to, " &f/find #<tag> [range]  &7a group of items, e.g. /find #logs");
@@ -283,7 +283,9 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             if (!look.chatResults) {
                 return true;
             }
-            accented(player, accent, "none", "&7No &f{item} &7in containers within &f{range} &7blocks.",
+            accented(player, accent, "none", "&7No &f{item} &7in containers or on the ground within &f{range} &7blocks.",
+                    config.getBoolean("search-dropped-items", true) ? "in containers within" : "in containers or on the ground within",
+                    config.getBoolean("search-dropped-items", true) ? "in containers or on the ground within" : "in containers within",
                     "{item}", what, "{range}", String.valueOf(range));
             if (range < maxRange) {
                 msg(player, "try-bigger", "&8Try a bigger range (up to {max}).", "{max}", String.valueOf(maxRange));
@@ -304,13 +306,16 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         if (!look.chatResults) {
             return true;
         }
-        accented(player, accent, "found", "&aFound &f{count} {item} &ain &f{containers} &acontainer(s). Nearest: &f{distance} &ablocks {direction}.",
+        accented(player, accent, "found", "&aFound &f{count} {item} &ain &f{places}&a. Nearest: &f{distance} &ablocks {direction}.",
+                // config.yml files from before 1.3.0 still say "{containers} container(s)"
+                "{containers} " + accent + "container(s)", "{places}" + accent, "{places}", ContainerSearch.places(hits),
                 "{count}", String.valueOf(total), "{item}", what, "{containers}", String.valueOf(hits.size()),
                 "{distance}", String.valueOf(Math.round(nearest.distance)),
                 "{direction}", direction(eye, nearest));
         for (int i = 0; i < Math.min(3, hits.size()); i++) {
             ContainerSearch.Hit hit = hits.get(i);
             line(player, "listed", " &f{count} in {container} &7at {x}, {y}, {z} ({distance} blocks {direction})",
+                    ContainerSearch.GROUND.equals(hit.blockType) ? "in {container}" : "", "on the ground",
                     "{count}", String.valueOf(hit.count), "{container}", ItemNames.prettyName(hit.blockType),
                     "{x}", String.valueOf(hit.x), "{y}", String.valueOf(hit.y), "{z}", String.valueOf(hit.z),
                     "{distance}", String.valueOf(Math.round(hit.distance)), "{direction}", direction(eye, hit));
@@ -413,7 +418,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             containers = Arrays.asList("CHEST", "TRAPPED_CHEST", "BARREL", "SHULKER_BOX");
         }
         return new ContainerSearch.Options(containers, config.getBoolean("search-inside-shulker-items", true), includeLocked,
-                config.getBoolean("search-item-frames", true));
+                config.getBoolean("search-item-frames", true), config.getBoolean("search-dropped-items", true));
     }
 
     @Override
@@ -537,7 +542,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             text = text.replace("&a", accent);
         }
         for (int i = 0; i + 1 < replacements.length; i += 2) {
-            text = text.replace(replacements[i], replacements[i + 1]);
+            text = replacements[i].isEmpty() ? text : text.replace(replacements[i], replacements[i + 1]);
         }
         LogicText.send(to, "&a".equals(accent) ? prefix() : prefix().replace("&a", accent), text);
     }
@@ -546,7 +551,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
     private void line(CommandSender to, String key, String fallback, String... replacements) {
         String text = config.getString("messages." + key, fallback);
         for (int i = 0; i + 1 < replacements.length; i += 2) {
-            text = text.replace(replacements[i], replacements[i + 1]);
+            text = replacements[i].isEmpty() ? text : text.replace(replacements[i], replacements[i + 1]);
         }
         LogicText.send(to, text);
     }

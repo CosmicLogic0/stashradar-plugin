@@ -22,6 +22,8 @@ containers:
 search-inside-shulker-items: true
 # Also find items shown in item frames and glow item frames.
 search-item-frames: true
+# Also find items lying on the ground.
+search-dropped-items: true
 # Also tell players how many they have in their own ender chest.
 search-ender-chest: true
 
@@ -68,12 +70,13 @@ messages:
   unknown-item: '&cNo item called &f{input}&c.'
   did-you-mean: '&7Did you mean: &f{list}'
   cooldown: '&7Wait &f{seconds}s &7before searching again.'
-  none: '&7No &f{item} &7in containers within &f{range} &7blocks.'
-  found: '&aFound &f{count} {item} &ain &f{containers} &acontainer(s). Nearest: &f{distance} &ablocks {direction}.'
+  none: '&7No &f{item} &7in containers or on the ground within &f{range} &7blocks.'
+  found: '&aFound &f{count} {item} &ain &f{places}&a. Nearest: &f{distance} &ablocks {direction}.'
   players-only: '&cOnly players can use /find.'
   reloaded: '&aConfig reloaded.'
   range-limited: '&7This server searches at most &f{range} &7blocks, so that''s what I used.'
   try-bigger: '&8Try a bigger range (up to {max}).'
+  # {places} is like "3 containers and 1 spot on the ground". For an item on the ground, "in {container}" becomes "on the ground".
   listed: ' &f{count} in {container} &7at {x}, {y}, {z} ({distance} blocks {direction})'
   more: ' &7...and {more} more, all outlined.'
   ender: ' &dAlso {count} in your ender chest.'

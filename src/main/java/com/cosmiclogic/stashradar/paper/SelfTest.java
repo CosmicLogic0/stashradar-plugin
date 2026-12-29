@@ -91,7 +91,7 @@ final class SelfTest {
             checks++;
             expect(problems, "emeralds inside a shulker box item", 3, total(emeralds));
 
-            ContainerSearch.Options noNested = new ContainerSearch.Options(options.containers, false, options.includeLocked, true);
+            ContainerSearch.Options noNested = new ContainerSearch.Options(options.containers, false, options.includeLocked, true, false);
             checks++;
             expect(problems, "emeralds with nested search off", 0,
                     ContainerSearch.search(from, ContainerSearch.of(Material.EMERALD), 8, noNested).size());
@@ -100,7 +100,7 @@ final class SelfTest {
             expect(problems, "gold (not stored anywhere)", 0,
                     ContainerSearch.search(from, ContainerSearch.of(Material.GOLD_INGOT), 8, options).size());
 
-            ContainerSearch.Options chestsOnly = new ContainerSearch.Options(Arrays.asList("CHEST"), true, options.includeLocked, true);
+            ContainerSearch.Options chestsOnly = new ContainerSearch.Options(Arrays.asList("CHEST"), true, options.includeLocked, true, false);
             checks++;
             expect(problems, "diamond containers when only chests are searched", 1,
                     ContainerSearch.search(from, ContainerSearch.of(Material.DIAMOND), 8, chestsOnly).size());
@@ -123,7 +123,7 @@ final class SelfTest {
             Block locked = place(world, x, y, z - 6, Material.CHEST, placed);
             inventory(locked).addItem(new ItemStack(Material.DIAMOND, 1));
             if (lock(locked)) {
-                ContainerSearch.Options noLocked = new ContainerSearch.Options(options.containers, true, false, true);
+                ContainerSearch.Options noLocked = new ContainerSearch.Options(options.containers, true, false, true, false);
                 checks++;
                 expect(problems, "locked chest skipped without bypass", expectedDiamondContainers,
                         ContainerSearch.search(from, ContainerSearch.of(Material.DIAMOND), 8, noLocked).size());
@@ -177,7 +177,7 @@ final class SelfTest {
                 expectTrue(problems, "item in an item frame", clocks.size() == 1 && clocks.get(0).blockType.equals("ITEM_FRAME"));
                 checks++;
                 expect(problems, "item frames off", 0, ContainerSearch.search(from, ContainerSearch.of(shown), 8,
-                        new ContainerSearch.Options(options.containers, true, true, false)).size());
+                        new ContainerSearch.Options(options.containers, true, true, false, false)).size());
             } catch (Throwable t) {
                 problems.add("item frame test: " + t);
             } finally {
@@ -198,6 +198,47 @@ final class SelfTest {
                 checks++;
                 expect(problems, "copper chests are searched by default", 3,
                         total(ContainerSearch.search(from, ContainerSearch.of(Material.LAPIS_LAZULI), 8, options)));
+            }
+
+            // 1.3.0: items lying on the ground. Two stacks in one block are one result; a shulker box item counts what's inside.
+            ItemStack lucky = new ItemStack(Material.GOLD_NUGGET, 3);
+            org.bukkit.inventory.meta.ItemMeta luckyMeta = lucky.getItemMeta();
+            luckyMeta.setDisplayName("Lucky");
+            lucky.setItemMeta(luckyMeta);
+            List<org.bukkit.entity.Item> drops = new ArrayList<org.bukkit.entity.Item>();
+            drops.add(world.dropItem(new Location(world, x + 0.3, y + 0.2, z - 2.5), new ItemStack(Material.GOLD_NUGGET, 5)));
+            drops.add(world.dropItem(new Location(world, x + 0.7, y + 0.2, z - 2.5), lucky));
+            drops.add(world.dropItem(new Location(world, x - 1.5, y + 0.2, z - 2.5), shulkerWith(Material.GOLD_NUGGET, 2)));
+            try {
+                List<ContainerSearch.Hit> ground = ContainerSearch.search(from, ContainerSearch.of(Material.GOLD_NUGGET), 8, options);
+                checks++;
+                expect(problems, "dropped items: 2 spots", 2, ground.size());
+                checks++;
+                expect(problems, "dropped items: 10 in total", 10, total(ground));
+                checks++;
+                expectTrue(problems, "dropped items in the answer", "2 spots on the ground".equals(ContainerSearch.places(ground))
+                        && "1 container".equals(ContainerSearch.places(diamonds.subList(0, 1))));
+                checks++;
+                expect(problems, "dropped items turned off", 0, ContainerSearch.search(from, ContainerSearch.of(Material.GOLD_NUGGET), 8,
+                        new ContainerSearch.Options(options.containers, true, true, true, false)).size());
+                checks++;
+                expect(problems, "dropped items out of range", 0, ContainerSearch.search(new Location(world, x + 0.5, y + 0.5, z + 9.5),
+                        ContainerSearch.of(Material.GOLD_NUGGET), 8, options).size());
+                checks++;
+                expect(problems, "dropped items found by name", 3, total(ContainerSearch.search(from, ContainerSearch.named("lucky"), 8, options)));
+                if (Glow.supported()) {
+                    org.bukkit.entity.Entity small = Glow.spawnSmall(world.getBlockAt(x, y, z - 3), org.bukkit.Color.LIME);
+                    checks++;
+                    expectTrue(problems, "small glow for a dropped item", small != null && Glow.hiddenByDefault(small)
+                            && Math.abs(Glow.scaleOf(small) - 0.4f) < 0.001f);
+                    if (small != null) {
+                        small.remove();
+                    }
+                }
+            } finally {
+                for (org.bukkit.entity.Item d : drops) {
+                    d.remove();
+                }
             }
 
             World nether = null;

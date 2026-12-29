@@ -166,6 +166,7 @@ final class Settings {
             s("cooldown-seconds", Kind.INT, 0, 3600, "5"),
             s("search-inside-shulker-items", Kind.BOOL, 0, 0, "true"),
             s("search-item-frames", Kind.BOOL, 0, 0, "true"),
+            s("search-dropped-items", Kind.BOOL, 0, 0, "true"),
             s("search-ender-chest", Kind.BOOL, 0, 0, "true"),
             s("highlight-seconds", Kind.INT, 1, 600, "12"),
             s("highlight-color", Kind.COLOR, 0, 0, "#3CFF7A"),

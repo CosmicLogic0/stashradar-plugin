@@ -74,7 +74,9 @@ public final class Highlighter {
             for (int i = 0; i < shown.size(); i++) {
                 ContainerSearch.Hit hit = shown.get(i);
                 if (!hit.blockType.equals("ITEM_FRAME")) {
-                    ghosts[i] = Glow.spawn(hit.world.getBlockAt(hit.x, hit.y, hit.z), glowColor);
+                    ghosts[i] = hit.blockType.equals(ContainerSearch.GROUND)
+                            ? Glow.spawnSmall(hit.world.getBlockAt(hit.x, hit.y, hit.z), glowColor)
+                            : Glow.spawn(hit.world.getBlockAt(hit.x, hit.y, hit.z), glowColor);
                     if (ghosts[i] != null) {
                         list.add(ghosts[i]);
                     }
