@@ -262,9 +262,20 @@ final class SelfTest {
                 }
             }
             if (nether != null) {
-                // Next to the Nether spawn, whose chunks are already loaded (making new Nether chunks during the
-                // test made old Paper's watchdog complain).
+                // In the loaded Nether chunk nearest to its spawn (waiting for a new Nether chunk during the test made
+                // Paper 1.20.1's watchdog complain on a slow machine). Versions that load none use the spawn itself.
                 int nx = nether.getSpawnLocation().getBlockX(), nz = nether.getSpawnLocation().getBlockZ();
+                int scx = nx >> 4, scz = nz >> 4;
+                org.bukkit.Chunk near = null;
+                for (org.bukkit.Chunk c : nether.getLoadedChunks()) {
+                    if (near == null || Math.hypot(c.getX() - scx, c.getZ() - scz) < Math.hypot(near.getX() - scx, near.getZ() - scz)) {
+                        near = c;
+                    }
+                }
+                if (near != null) {
+                    nx = near.getX() * 16 + 8;
+                    nz = near.getZ() * 16 + 8;
+                }
                 Block netherChest = place(nether, nx, 100, nz, Material.CHEST, placed);
                 inventory(netherChest).addItem(new ItemStack(Material.GOLD_INGOT, 9));
                 checks++;
