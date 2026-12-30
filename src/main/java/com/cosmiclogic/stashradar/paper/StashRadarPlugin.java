@@ -150,6 +150,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             highlighter.stopAll();
         }
         lastSearch.clear();
+        lastList.clear();
     }
 
     @EventHandler
@@ -158,6 +159,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         highlighter.stop(id);
         guide.forget(id);
         lastSearch.remove(id);
+        lastList.remove(id);
         lastQuery.remove(id);
         modLink.forget(id);
     }
@@ -233,6 +235,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         LogicText.send(to, " &f/find held [range]  &7more of the item in your hand (or what you look at)");
         LogicText.send(to, " &f/find look [range]  &7the block, item frame or dropped item you look at");
         LogicText.send(to, " &f/find refill [range]  &7whatever your hotbar is running low on");
+        LogicText.send(to, " &f/find list [text]  &7everything stored nearby and the free space, e.g. /find list wood");
         LogicText.send(to, " &f/find next  &7after a search: go to the next one, nearest first");
         LogicText.send(to, " &f/find stop  &7turn the highlight off");
         LogicText.send(to, " &f/find favorites  &7save searches and repeat them with one click");
@@ -265,6 +268,11 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         }
         if (args.length == 1 && args[0].equalsIgnoreCase("stop")) {
             guide.stop(player);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("list")) {
+            stock(player, join(Arrays.asList(args).subList(1, args.length), " "));
             return true;
         }
 
@@ -437,6 +445,52 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         }
         lastSearch.put(player.getUniqueId(), now);
         return false;
+    }
+
+    // ---------------------------------------------------------------- /find list (1.11.0)
+
+    private final StashRadarStock.Memory<UUID> lastStock = new StashRadarStock.Memory<UUID>();
+    /** Its own wait, so clicking an item right after opening the list isn't refused. */
+    private final Map<UUID, Long> lastList = new HashMap<UUID, Long>();
+
+    private void stock(Player player, String typed) {
+        StashRadarStock.Ask ask = StashRadarStock.ask(typed);
+        int maxRange = Math.max(1, config.getInt("max-range", 32));
+        int range = Math.max(1, Math.min(ask.range > 0 ? ask.range : config.getInt("range", 16), maxRange));
+        UUID id = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        StashRadarStock stock = lastStock.get(id, range, now);
+        if (stock == null || ask.page == 0) {
+            Long last = lastList.get(id);
+            long left = last == null || player.hasPermission("stashradar.bypass.cooldown") ? 0
+                    : Math.max(0, config.getInt("cooldown-seconds", 5)) * 1000L - (now - last);
+            if (left > 0 && ask.data) {
+                modLink.stock(player, Collections.singletonList(StashRadarStock.waitData((left + 999) / 1000)));
+                return;
+            }
+            if (left > 0 && stock == null) {
+                msg(player, "cooldown", "&7Wait &f{seconds}s &7before searching again.", "{seconds}", String.valueOf((left + 999) / 1000));
+                return;
+            }
+            if (left <= 0) {
+                lastList.put(id, now);
+                stock = ContainerSearch.stock(player.getEyeLocation(), range,
+                        options(player.hasPermission("stashradar.bypass.locked")).openableBy(access(player)));
+                lastStock.put(id, stock, now);
+            }
+        }
+        if (ask.data) {
+            modLink.stock(player, stock.encode());
+            return;
+        }
+        if (ask.range > maxRange) {
+            msg(player, "range-limited", "&7This server searches at most &f{range} &7blocks, so that's what I used.", "{range}", String.valueOf(range));
+        }
+        String accent = accent(Settings.effective(config, looks.get(id)));
+        accented(player, accent, "stock", "&aWithin {range} blocks: &f{summary}&a.", "{range}", String.valueOf(range), "{summary}", stock.summary());
+        for (net.md_5.bungee.api.chat.BaseComponent line : StockList.lines(config, stock, ask)) {
+            player.spigot().sendMessage(line);
+        }
     }
 
     // ---------------------------------------------------------------- /find all (1.7.0)
@@ -806,7 +860,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 return Tags.suggest(args[0], 40);
             }
             List<String> out = new ArrayList<String>();
-            for (String s : new String[]{"help", "all", "held", "look", "name", "next", "refill", "stop", "favorites", "settings"}) {
+            for (String s : new String[]{"help", "all", "held", "list", "look", "name", "next", "refill", "stop", "favorites", "settings"}) {
                 if (!args[0].isEmpty() && s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
@@ -820,6 +874,15 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         if (args[0].equalsIgnoreCase("all")) {
             String typed = args[args.length - 1];
             return typed.startsWith("#") ? Tags.suggest(typed, 40) : typed.matches("\\d+x?") ? Collections.<String>emptyList() : ItemNames.suggest(typed, 40);
+        }
+        if (args[0].equalsIgnoreCase("list")) {
+            List<String> out = new ArrayList<String>();
+            for (String s : new String[]{"by:count", "by:name", "by:places", "r8", "r16", "r32"}) {
+                if (s.startsWith(args[args.length - 1].toLowerCase())) {
+                    out.add(s);
+                }
+            }
+            return out;
         }
         if (args[0].equalsIgnoreCase("settings")) {
             return settingsTab(args);

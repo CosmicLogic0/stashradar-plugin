@@ -259,6 +259,98 @@ public final class ContainerSearch {
         return hits;
     }
 
+    /** Everything stored within {@code range} blocks (1.11.0, "/find list"): every item, how many, in how many places, and the free slots. */
+    static StashRadarStock stock(Location center, int range, Options options) {
+        StashRadarStock stock = new StashRadarStock(range, System.currentTimeMillis());
+        World world = center.getWorld();
+        if (world == null) {
+            return stock;
+        }
+        double cx = center.getX(), cy = center.getY(), cz = center.getZ();
+        double rangeSq = (double) range * range;
+        for (int chunkX = floor(cx - range) >> 4; chunkX <= floor(cx + range) >> 4; chunkX++) {
+            for (int chunkZ = floor(cz - range) >> 4; chunkZ <= floor(cz + range) >> 4; chunkZ++) {
+                if (!world.isChunkLoaded(chunkX, chunkZ)) {
+                    continue;
+                }
+                BlockState[] states;
+                try {
+                    states = world.getChunkAt(chunkX, chunkZ).getTileEntities();
+                } catch (Throwable t) {
+                    continue;
+                }
+                for (BlockState state : states) {
+                    double dx = state.getX() + 0.5 - cx, dy = state.getY() + 0.5 - cy, dz = state.getZ() + 0.5 - cz;
+                    if (dx * dx + dy * dy + dz * dz > rangeSq || !isSearched(state.getType().name(), options.containers)
+                            || !options.includeLocked && isLocked(state)) {
+                        continue;
+                    }
+                    Inventory inventory = inventoryOf(state);
+                    // Never a container the player couldn't open, not even its free slots.
+                    if (inventory == null || options.access != null && !options.access.canOpen(state.getBlock())) {
+                        continue;
+                    }
+                    ItemStack[] contents = inventory.getContents();
+                    int free = 0;
+                    for (ItemStack stack : contents) {
+                        free += isEmpty(stack) ? 1 : 0;
+                        add(stock, stack, "block " + state.getX() + " " + state.getY() + " " + state.getZ(), options.insideShulkerItems);
+                    }
+                    stock.container(contents.length, free);
+                }
+            }
+        }
+        if (options.itemFrames || options.dropped) {
+            // Everything lying in the same block is one place, so the piles are put together first.
+            Map<String, List<ItemStack>> places = new LinkedHashMap<String, List<ItemStack>>();
+            for (Entity entity : world.getNearbyEntities(center, range, range, range)) {
+                boolean frame = entity instanceof ItemFrame;
+                if (!entity.isValid() || !(frame ? options.itemFrames : entity instanceof Item && options.dropped)) {
+                    continue;
+                }
+                Location at = entity.getLocation();
+                double dx = at.getX() - cx, dy = at.getY() - cy, dz = at.getZ() - cz;
+                if (dx * dx + dy * dy + dz * dz > rangeSq) {
+                    continue;
+                }
+                String place = frame ? "frame " + entity.getEntityId() : "ground " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ();
+                if (!places.containsKey(place)) {
+                    places.put(place, new ArrayList<ItemStack>());
+                }
+                places.get(place).add(frame ? ((ItemFrame) entity).getItem() : ((Item) entity).getItemStack());
+            }
+            for (Map.Entry<String, List<ItemStack>> e : places.entrySet()) {
+                for (ItemStack stack : e.getValue()) {
+                    add(stock, stack, e.getKey(), options.insideShulkerItems);
+                }
+            }
+        }
+        return stock;
+    }
+
+    private static boolean isEmpty(ItemStack stack) {
+        return stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0;
+    }
+
+    private static void add(StashRadarStock stock, ItemStack stack, String place, boolean insideShulkerItems) {
+        if (isEmpty(stack)) {
+            return;
+        }
+        stock.add(id(stack.getType()), ItemNames.pretty(stack.getType()), stack.getAmount(), place);
+        ItemStack[] inside = insideShulkerItems && stack.getType().name().endsWith("SHULKER_BOX") ? insideShulkerItem(stack) : null;
+        if (inside != null) {
+            for (ItemStack inner : inside) {
+                if (!isEmpty(inner)) {
+                    stock.add(id(inner.getType()), ItemNames.pretty(inner.getType()), (long) inner.getAmount() * stack.getAmount(), place);
+                }
+            }
+        }
+    }
+
+    static String id(Material material) {
+        return "minecraft:" + material.name().toLowerCase(Locale.ROOT);
+    }
+
     /** How many are left at a place found before (1.10.0); 0 = it's gone or empty, -1 = that chunk isn't loaded. */
     static int countAt(World world, int x, int y, int z, String where, Matcher match, boolean insideShulkerItems) {
         if (!world.isChunkLoaded(x >> 4, z >> 4)) {
@@ -341,26 +433,31 @@ public final class ContainerSearch {
     }
 
     private static int countInsideShulkerItem(ItemStack stack, Matcher item) {
+        return count(insideShulkerItem(stack), item, true, 1);
+    }
+
+    /** What's inside a shulker box item, or null. */
+    private static ItemStack[] insideShulkerItem(ItemStack stack) {
         try {
             if (!stack.hasItemMeta()) {
-                return 0;
+                return null;
             }
             ItemMeta meta = stack.getItemMeta();
             if (!(meta instanceof BlockStateMeta)) {
-                return 0;
+                return null;
             }
             BlockStateMeta blockMeta = (BlockStateMeta) meta;
             if (!blockMeta.hasBlockState()) {
-                return 0;
+                return null;
             }
             BlockState inner = blockMeta.getBlockState();
             if (inner instanceof ShulkerBox) {
-                return count(((ShulkerBox) inner).getInventory().getContents(), item, true, 1);
+                return ((ShulkerBox) inner).getInventory().getContents();
             }
         } catch (Throwable ignored) {
             // Odd item data: just don't look inside.
         }
-        return 0;
+        return null;
     }
 
     private static int floor(double v) {

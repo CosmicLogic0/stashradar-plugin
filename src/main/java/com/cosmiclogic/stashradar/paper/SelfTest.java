@@ -228,6 +228,30 @@ final class SelfTest {
                 expectTrue(problems, "list: tab completion after an amount", tab.contains("iron_ingot"));
             }
 
+            // 1.11.0: everything stored nearby
+            problems.addAll(StashRadarStock.selfTest());
+            checks += 30;
+            StashRadarStock stock = ContainerSearch.stock(from, 8, options);
+            List<ContainerSearch.Hit> gemPlaces = ContainerSearch.search(from, ContainerSearch.of(Material.DIAMOND), 8, options);
+            int gemCount = 0;
+            for (ContainerSearch.Hit h : gemPlaces) {
+                gemCount += h.count;
+            }
+            expect(problems, "as many diamonds stored as a search finds", gemCount, stock.get("minecraft:diamond") == null ? 0 : (int) stock.get("minecraft:diamond").count);
+            expect(problems, "in as many places", gemPlaces.size(), stock.get("minecraft:diamond") == null ? 0 : stock.get("minecraft:diamond").places);
+            expectTrue(problems, "free slots counted (" + stock.room() + ")", stock.containers > 0 && stock.slots == stock.containers * 27 && stock.free < stock.slots);
+            expect(problems, "nothing from containers the player may not open", 0, ContainerSearch.stock(from, 8, options.openableBy(new ContainerSearch.Access() {
+                @Override
+                public boolean canOpen(org.bukkit.block.Block block) {
+                    return false;
+                }
+            })).containers);
+            List<net.md_5.bungee.api.chat.BaseComponent> stockLines = StockList.lines(plugin.getConfig(), stock, StashRadarStock.ask("diamond"));
+            expectTrue(problems, "the chat answer: " + stockLines.get(1).toPlainText(), stockLines.size() == 4
+                    && stockLines.get(1).toPlainText().startsWith(" " + gemCount + " Diamond in ") && stockLines.get(1).getClickEvent() != null
+                    && stockLines.get(1).getClickEvent().getValue().equals("/find diamond 8"));
+            expect(problems, "nothing with that name", 2, StockList.lines(plugin.getConfig(), stock, StashRadarStock.ask("zzz")).size());
+
             // 1.10.0: from one result to the next, counting a place again
             problems.addAll(StashRadarRoute.selfTest());
             checks += 30;

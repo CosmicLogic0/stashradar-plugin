@@ -99,6 +99,17 @@ final class ModLink {
         }
     }
 
+    /** For the mod's Storage screen, which asked for it (1.11.0). */
+    void stock(Player player, List<String> pieces) {
+        for (String piece : pieces) {
+            try {
+                player.spigot().sendMessage(new TranslatableComponent(HUD_KEY + piece));
+            } catch (Throwable ignored) {
+                return;   // the screen says that no answer came
+            }
+        }
+    }
+
     void send(Player player, String what, List<ContainerSearch.Hit> hits, int seconds) {
         send(player, what, hits, seconds, "");
     }

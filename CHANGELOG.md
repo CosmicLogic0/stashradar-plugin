@@ -1,5 +1,22 @@
 # Stash Radar for Paper changelog
 
+## 1.11.0
+
+### New
+- **Everything stored nearby:** `/find list` shows every item in the chests, barrels and shulker boxes around the player, how many there are and in how many places.
+- **Click a line** and every container that has the item lights up. No mod needed.
+- **How much room is left:** the answer says how many slots are still free.
+- **Pages, filter and order:** ten items per page with buttons to turn the page and to sort by amount, name or number of places. `/find list wood` shows only items with "wood" in the name, `/find list r32` looks 32 blocks far.
+- **With the mod:** players who have Stash Radar 1.11.0 get the whole list on its new Storage screen, with icons and a bar for the free space.
+
+### Improved
+- Claims and locked containers are respected here too: what a player may not open isn't on their list, not even its free slots.
+- Turning pages doesn't read the containers again, and the list has its own wait time (the same `cooldown-seconds`).
+- **Server owners:** the new texts can be changed in `config.yml` (`stock`, `stock-room`, `stock-empty`, `stock-none`, `stock-tip`). They are added to your file automatically.
+
+### Fixed
+- Nothing was broken in 1.10.0 that we know of.
+
 ## 1.10.0
 
 ### New

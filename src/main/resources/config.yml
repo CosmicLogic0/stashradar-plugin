@@ -100,6 +100,12 @@ messages:
   held-none: '&7Hold an item, or look at one, then try again.'
   look-none: '&7Look at a block, an item frame or an item on the ground first.'
   refill-none: '&7Nothing in your hotbar is running low.'
+  # 1.11.0: /find list
+  stock: '&aWithin {range} blocks: &f{summary}&a.'
+  stock-room: '{free} of {slots} slots are free ({percent}%)'
+  stock-empty: '&7Nothing is stored here.'
+  stock-none: '&7Nothing with &f{text} &7in its name.'
+  stock-tip: '&8Click an item to light up where it is.'
   next: '{empty}&aNext: &f{stop}&7, {distance} blocks {direction}{more}'
   next-none: '&7Search for something first, then &f/find next &7takes you from one container to the next.'
   next-world: '&7Your last search was in another world.'
