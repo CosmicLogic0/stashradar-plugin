@@ -112,12 +112,18 @@ final class ClaimsTest {
         Object container = platformType.getMethod("getRegionContainer").invoke(platform);
         final Object manager = Class.forName("com.sk89q.worldguard.protection.regions.RegionContainer", true, in)
                 .getMethod("get", Class.forName("com.sk89q.worldedit.world.World", true, in)).invoke(container, world);
+        // WorldGuard remembers answers for two ticks; this test asks before and after in the same tick.
+        java.lang.reflect.Field field = Class.forName("com.sk89q.worldguard.protection.regions.RegionContainer", true, in).getDeclaredField("cache");
+        field.setAccessible(true);
+        final Object cache = field.get(container);
         manager.getClass().getMethod("addRegion", regionType).invoke(manager, region);
+        cache.getClass().getMethod("invalidateAll").invoke(cache);
         return new Runnable() {
             @Override
             public void run() {
                 try {
                     manager.getClass().getMethod("removeRegion", String.class).invoke(manager, "stashradar_test");
+                    cache.getClass().getMethod("invalidateAll").invoke(cache);
                 } catch (Exception e) {
                     throw new IllegalStateException(e);
                 }

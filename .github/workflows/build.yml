@@ -152,6 +152,9 @@ jobs:
             "Claims checked with \[GriefPrevention, WorldGuard\]" \
             "Stash Radar self-test PASSED" \
             -- java -Xmx1500M -jar paper.jar nogui
+      - name: What the claim plugins said
+        if: failure()
+        run: grep -nEi "worldguard|worldedit|griefprevention|could not load|UnsupportedClass|missing" -A6 server/server.log | cut -c1-300 | head -150
 
   # After every test passes: print the jar's checksum and base64 so Claude
   # (whose workspace can't download artifacts) can take the exact tested jar.
