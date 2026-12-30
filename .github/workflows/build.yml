@@ -124,9 +124,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { mc: "1.20.1", java: 17 }
-          - { mc: "1.21.11", java: 21 }
+        include:   # the Java that WorldEdit and WorldGuard need
+          - { mc: "1.20.1", java: 21 }
+          - { mc: "1.21.11", java: 25 }
           - { mc: "26.3", java: 25 }
     name: claims-test (${{ matrix.mc }})
     steps:
