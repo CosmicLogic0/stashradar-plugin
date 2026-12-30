@@ -213,6 +213,9 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         }
         LogicText.send(to, " &f/find name <text> [range]  &7names contain the text, e.g. /find name sword");
         LogicText.send(to, " &f/find all <list> [range]  &7several at once, e.g. /find all diamond, 64 oak planks");
+        LogicText.send(to, " &f/find held [range]  &7more of the item in your hand (or what you look at)");
+        LogicText.send(to, " &f/find look [range]  &7the block, item frame or dropped item you look at");
+        LogicText.send(to, " &f/find refill [range]  &7whatever your hotbar is running low on");
         LogicText.send(to, " &f/find favorites  &7save searches and repeat them with one click");
         LogicText.send(to, " &f/find settings  &7your own colors, particles and sounds");
         LogicText.send(to, "&8Range " + range + " by default, up to " + max + " blocks. "
@@ -246,6 +249,17 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("refill") && args.length <= 2) {
+            String low = Pointed.refill(player.getInventory().getContents());
+            if (low == null) {
+                msg(player, "refill-none", "&7Nothing in your hotbar is running low.");
+            } else {
+                boolean range = args.length == 2 && args[1].matches("\\d{1,3}");
+                findList(player, low.substring(4) + (range ? (low.endsWith(",") ? " " : ", ") + args[1] : ""));
+            }
+            return true;
+        }
+
         // Last argument may be a range number; everything before it is the item name ("oak log").
         int maxRange = Math.max(1, config.getInt("max-range", 32));
         int requested = -1;
@@ -262,7 +276,20 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
 
         ContainerSearch.Matcher match;
         String what;
-        if (words.get(0).equalsIgnoreCase("name") && words.size() > 1) {
+        String query = join(Arrays.asList(args), " ");
+        if (words.size() == 1 && (words.get(0).equalsIgnoreCase("held") || words.get(0).equalsIgnoreCase("look"))) {
+            boolean look = words.get(0).equalsIgnoreCase("look");
+            org.bukkit.inventory.ItemStack stack = look ? Pointed.looked(player) : Pointed.held(player);
+            if (stack == null) {
+                msg(player, look ? "look-none" : "held-none", look ? "&7Look at a block, an item frame or an item on the ground first."
+                        : "&7Hold an item, or look at one, then try again.");
+                return true;
+            }
+            match = Pointed.like(stack);
+            what = Pointed.name(stack);
+            // A favorite should find this item again, whatever they hold by then.
+            query = stack.getType().name().toLowerCase(java.util.Locale.ROOT) + (requested > 0 ? " " + requested : "");
+        } else if (words.get(0).equalsIgnoreCase("name") && words.size() > 1) {
             String text = join(words.subList(1, words.size()), " ");
             match = ContainerSearch.named(text);
             what = "items named \"" + text + "\"";
@@ -292,7 +319,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             what = ItemNames.pretty(item);
         }
 
-        lastQuery.put(player.getUniqueId(), join(Arrays.asList(args), " "));
+        lastQuery.put(player.getUniqueId(), query);
         if (mustWait(player)) {
             return true;
         }
@@ -725,7 +752,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 return Tags.suggest(args[0], 40);
             }
             List<String> out = new ArrayList<String>();
-            for (String s : new String[]{"help", "all", "name", "favorites", "settings"}) {
+            for (String s : new String[]{"help", "all", "held", "look", "name", "refill", "favorites", "settings"}) {
                 if (!args[0].isEmpty() && s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
@@ -743,7 +770,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         if (args[0].equalsIgnoreCase("settings")) {
             return settingsTab(args);
         }
-        if (args.length == 2 && (ItemNames.find(args[0]) != null || (args[0].startsWith("#") && Tags.matcher(args[0]) != null))) {
+        if (args.length == 2 && (Arrays.asList("held", "look", "refill").contains(args[0].toLowerCase()) || ItemNames.find(args[0]) != null || (args[0].startsWith("#") && Tags.matcher(args[0]) != null))) {
             int max = Math.max(1, config.getInt("max-range", 32));
             List<String> ranges = new ArrayList<String>();
             for (int r : new int[]{8, 16, 24, 32, 48, 64}) {

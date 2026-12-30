@@ -315,6 +315,55 @@ public final class StashRadarLists {
         return list.size() == 1 ? sb.append(',').toString() : sb.toString();
     }
 
+    // ---- "/find refill" (1.8.0) ----
+
+    /** One stack a player carries. */
+    public static final class Stack {
+        final String id;
+        final int count;
+        final int max;
+        final boolean hotbar;
+
+        /** {@code hotbar}: this stack should be kept full (the hotbar and the off hand). */
+        public Stack(String id, int count, int max, boolean hotbar) {
+            this.id = id;
+            this.count = count;
+            this.max = max;
+            this.hotbar = hotbar;
+        }
+    }
+
+    /**
+     * What it takes to fill up the stacks in the hotbar, as a list to search for ("all 64 torch, 128 cobblestone").
+     * Things that don't stack and things the player has enough of elsewhere in the inventory are left out. Null when
+     * nothing is running low.
+     */
+    public static String refill(List<Stack> carried) {
+        Map<String, int[]> need = new LinkedHashMap<String, int[]>();
+        for (Stack s : carried) {
+            if (s.hotbar && s.max > 1) {
+                int[] n = need.get(s.id);
+                if (n == null) {
+                    n = new int[2];
+                    need.put(s.id, n);
+                }
+                n[0] += s.max;
+            }
+        }
+        for (Stack s : carried) {
+            if (need.containsKey(s.id)) {
+                need.get(s.id)[1] += s.count;
+            }
+        }
+        List<String> list = new ArrayList<String>();
+        for (Map.Entry<String, int[]> e : need.entrySet()) {
+            if (e.getValue()[1] < e.getValue()[0]) {
+                toggle(list, e.getKey(), e.getValue()[0]);
+            }
+        }
+        return list.isEmpty() ? null : query(list);
+    }
+
     /** The number in front of what was typed in the search box ("64 dia"), or 0. */
     public static int amount(String typed) {
         return want(typed).amount;
@@ -383,6 +432,20 @@ public final class StashRadarLists {
         same(bad, "a full list", MAX + " false", list.size() + " " + toggle(list, "minecraft:dirt", 0));
         same(bad, "one name with a space stays one", "[ore box] 32", show(parse(query(Collections.singletonList("ore box")).substring(4) + " 32", names)));
         same(bad, "amount in the search box", "64 dia 0 dia", amount("64 dia") + " " + withoutAmount("64 dia") + " " + amount("dia") + " " + withoutAmount("dia"));
+        List<Stack> bar = new ArrayList<Stack>();
+        same(bad, "refill: nothing carried", "null", String.valueOf(refill(bar)));
+        bar.add(new Stack("minecraft:torch", 10, 64, true));
+        bar.add(new Stack("minecraft:diamond_sword", 1, 1, true));
+        bar.add(new Stack("minecraft:cobblestone", 64, 64, true));
+        bar.add(new Stack("minecraft:cobblestone", 5, 64, true));
+        bar.add(new Stack("minecraft:bread", 3, 64, true));
+        bar.add(new Stack("minecraft:bread", 64, 64, false));
+        bar.add(new Stack("minecraft:dirt", 2, 64, false));
+        same(bad, "refill: low stacks only", "all 64 torch, 128 cobblestone", refill(bar));
+        same(bad, "refill: one thing", "[64 torch] 24", show(parse(refill(bar.subList(0, 2)).substring(4) + " 24", names)));
+        bar.add(new Stack("minecraft:torch", 54, 64, false));
+        bar.add(new Stack("minecraft:cobblestone", 59, 64, false));
+        same(bad, "refill: enough in the inventory", "null", String.valueOf(refill(bar)));
         return bad;
     }
 

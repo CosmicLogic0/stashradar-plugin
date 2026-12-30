@@ -201,7 +201,7 @@ final class SelfTest {
             }
 
             // 1.7.0: a whole list in one search. The chest holds the diamonds and the "Ore Box" with iron inside.
-            checks += 20;
+            checks += 24;
             problems.addAll(StashRadarLists.selfTest());
             StashRadarLists.Parsed parsed = StashRadarPlugin.parseList("diamond, 64 iron ingot, golden carrot, ore box 8");
             checks++;
@@ -226,6 +226,51 @@ final class SelfTest {
                 List<String> tab = ((StashRadarPlugin) plugin).onTabComplete(Bukkit.getConsoleSender(), plugin.getServer().getPluginCommand("find"), "find",
                         new String[]{"all", "diamond,", "64", "iron_ing"});
                 expectTrue(problems, "list: tab completion after an amount", tab.contains("iron_ingot"));
+            }
+
+            // 1.8.0: more of what you hold or look at, and the hotbar.
+            Inventory potions = Bukkit.createInventory(null, 27);
+            ItemStack healing = potion("minecraft:healing", "INSTANT_HEAL");
+            ItemStack swift = potion("minecraft:swiftness", "SPEED");
+            if (healing != null && swift != null) {
+                potions.setItem(0, healing);
+                potions.setItem(1, swift);
+                checks++;
+                expect(problems, "a healing potion finds healing potions only", 1, ContainerSearch.count(potions, Pointed.like(healing), true));
+                checks++;
+                expectTrue(problems, "name of a potion: " + Pointed.name(healing), Pointed.name(healing).startsWith("Potion ("));
+            }
+            ItemStack shiny = new ItemStack(Material.DIAMOND);
+            org.bukkit.inventory.meta.ItemMeta shinyMeta = shiny.getItemMeta();
+            shinyMeta.setDisplayName("Shiny");
+            shiny.setItemMeta(shinyMeta);
+            checks++;
+            expect(problems, "a renamed diamond in the hand finds every diamond", allDiamonds, total(ContainerSearch.search(from, Pointed.like(shiny), 8, options)));
+            ItemStack[] carried = new ItemStack[41];
+            carried[0] = new ItemStack(Material.TORCH, 10);
+            carried[1] = new ItemStack(Material.DIAMOND_SWORD);
+            carried[20] = new ItemStack(Material.DIRT, 3);
+            checks++;
+            expectTrue(problems, "refill: torches only", "all 64 torch,".equals(Pointed.refill(carried)));
+            carried[21] = new ItemStack(Material.TORCH, 64);
+            checks++;
+            expectTrue(problems, "refill: enough in the inventory", Pointed.refill(carried) == null);
+            Location stand = new Location(world, x + 0.5, y - 1.2, z - 2.5, 0f, 0f);
+            org.bukkit.entity.ArmorStand viewer = world.spawn(stand, org.bukkit.entity.ArmorStand.class);
+            try {
+                viewer.setGravity(false);
+                ItemStack seen = Pointed.looked(viewer);
+                checks++;
+                expectTrue(problems, "looking at the chest (" + seen + ")", seen != null && seen.getType() == Material.CHEST);
+                org.bukkit.entity.Item floating = world.dropItem(new Location(world, x + 0.5, viewer.getEyeLocation().getY() - 0.1, z - 1.2), new ItemStack(Material.EMERALD));
+                floating.setGravity(false);
+                floating.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+                seen = Pointed.looked(viewer);
+                floating.remove();
+                checks++;
+                expectTrue(problems, "looking at an item in front of the chest (" + seen + ")", seen != null && seen.getType() == Material.EMERALD);
+            } finally {
+                viewer.remove();
             }
 
             Inventory enderLike = Bukkit.createInventory(null, 27);
@@ -429,6 +474,28 @@ final class SelfTest {
         }
         if (state instanceof InventoryHolder) {
             return ((InventoryHolder) state).getInventory();
+        }
+        return null;
+    }
+
+    /** A potion of one kind, on every version: the type is an enum up to 1.20.4 (PotionData) and later a field of its own. */
+    private static ItemStack potion(String key, String oldType) {
+        ItemStack stack = new ItemStack(Material.POTION);
+        org.bukkit.inventory.meta.PotionMeta meta = (org.bukkit.inventory.meta.PotionMeta) stack.getItemMeta();
+        String name = key.substring(key.indexOf(':') + 1).toUpperCase(java.util.Locale.ROOT);
+        for (String type : new String[]{name, oldType}) {
+            try {
+                org.bukkit.potion.PotionType potion = org.bukkit.potion.PotionType.valueOf(type);
+                try {
+                    org.bukkit.inventory.meta.PotionMeta.class.getMethod("setBasePotionType", org.bukkit.potion.PotionType.class).invoke(meta, potion);
+                } catch (NoSuchMethodException old) {
+                    meta.setBasePotionData(new org.bukkit.potion.PotionData(potion));
+                }
+                stack.setItemMeta(meta);
+                return stack;
+            } catch (Throwable ignored) {
+                // the other name
+            }
         }
         return null;
     }

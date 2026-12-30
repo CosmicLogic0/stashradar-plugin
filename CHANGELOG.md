@@ -1,5 +1,19 @@
 # Stash Radar for Paper changelog
 
+## 1.8.0
+
+### New
+- **Find what you're holding:** `/find held` looks for more of the item in the player's hand. With empty hands it takes what they're looking at.
+- **Find what you're looking at:** `/find look` takes the block, the item in an item frame or the item on the ground in front of the player.
+- **Refill your hotbar:** `/find refill` looks for everything in the hotbar and off hand that isn't a full stack, all in one search, and tells the player how many are missing.
+- **With the mod:** players who have Stash Radar 1.8.0 can point at an item in any chest or inventory and press K, or sneak and press K for the item in their hand.
+
+### Improved
+- Potions and tipped arrows are matched by their kind: holding a healing potion doesn't find every other potion.
+- A renamed item in the hand finds all items of that kind, not only the ones with the same name.
+- After `/find held` or `/find look`, `/find favorites add` saves the item itself, so the favorite keeps working whatever you hold later.
+- Three new messages in `config.yml` that you can change: `held-none`, `look-none` and `refill-none`.
+
 ## 1.7.0
 
 ### New
