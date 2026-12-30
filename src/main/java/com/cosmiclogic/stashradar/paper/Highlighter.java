@@ -47,6 +47,52 @@ public final class Highlighter {
         show(player, hits, maxHighlights, look, (int) PERIOD_TICKS, 2000);
     }
 
+    /** What is lit up for a player right now (1.10.0: single containers can go dark). */
+    private static final class Lit {
+        final List<ContainerSearch.Hit> shown;
+        final Entity[] ghosts;
+        final boolean[] gone;
+        final long endMillis;
+
+        Lit(List<ContainerSearch.Hit> shown, Entity[] ghosts, long endMillis) {
+            this.shown = shown;
+            this.ghosts = ghosts;
+            this.gone = new boolean[shown.size()];
+            this.endMillis = endMillis;
+        }
+    }
+
+    private final Map<UUID, Lit> lit = new HashMap<UUID, Lit>();
+
+    /** Seconds until the player's highlight ends, 0 without one. */
+    int secondsLeft(UUID id) {
+        Lit l = lit.get(id);
+        return l == null ? 0 : (int) Math.max(1, (l.endMillis - System.currentTimeMillis() + 999) / 1000);
+    }
+
+    /** This container stops glowing, the others stay. */
+    void remove(UUID id, int x, int y, int z) {
+        Lit l = lit.get(id);
+        if (l == null) {
+            return;
+        }
+        boolean all = true;
+        for (int i = 0; i < l.gone.length; i++) {
+            ContainerSearch.Hit h = l.shown.get(i);
+            if (h.x == x && h.y == y && h.z == z) {
+                l.gone[i] = true;
+                if (l.ghosts[i] != null) {
+                    l.ghosts[i].remove();
+                    l.ghosts[i] = null;
+                }
+            }
+            all &= l.gone[i];
+        }
+        if (all) {
+            stop(id);
+        }
+    }
+
     /** Last particle count per redraw, per player (self-test). */
     final Map<UUID, Integer> lastPoints = new HashMap<UUID, Integer>();
 
@@ -85,6 +131,8 @@ public final class Highlighter {
             glows.put(id, list);
         }
         final long runs = Math.max(1, seconds * 20L / period);
+        final Lit now = new Lit(shown, ghosts, System.currentTimeMillis() + seconds * 1000L);
+        lit.put(id, now);
         BukkitTask task = new BukkitRunnable() {
             private long count;
 
@@ -99,7 +147,7 @@ public final class Highlighter {
                 int points = 0;
                 for (int i = 0; i < shown.size(); i++) {
                     ContainerSearch.Hit hit = shown.get(i);
-                    if (!hit.world.equals(p.getWorld())) {
+                    if (now.gone[i] || !hit.world.equals(p.getWorld())) {
                         continue;
                     }
                     double dx = hit.x + 0.5 - eye.getX(), dy = hit.y + 0.5 - eye.getY(), dz = hit.z + 0.5 - eye.getZ();
@@ -133,6 +181,7 @@ public final class Highlighter {
     }
 
     public void stop(UUID id) {
+        lit.remove(id);
         BukkitTask old = active.remove(id);
         if (old != null) {
             old.cancel();

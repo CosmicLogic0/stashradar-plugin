@@ -135,6 +135,13 @@ final class PlayerFavorites {
         return out.toArray(new BaseComponent[0]);
     }
 
+    /** Text that runs a command when clicked. */
+    static BaseComponent[] click(String text, String command) {
+        List<BaseComponent> out = new ArrayList<BaseComponent>();
+        button(out, text, command);
+        return out.toArray(new BaseComponent[0]);
+    }
+
     private static void button(List<BaseComponent> out, String text, String command) {
         for (BaseComponent c : TextComponent.fromLegacyText(LogicText.color(text))) {
             c.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command));

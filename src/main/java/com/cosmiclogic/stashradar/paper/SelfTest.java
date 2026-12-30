@@ -228,6 +228,20 @@ final class SelfTest {
                 expectTrue(problems, "list: tab completion after an amount", tab.contains("iron_ingot"));
             }
 
+            // 1.10.0: from one result to the next, counting a place again
+            problems.addAll(StashRadarRoute.selfTest());
+            checks += 30;
+            ContainerSearch.Matcher gems = ContainerSearch.of(Material.DIAMOND);
+            expect(problems, "diamonds still in the chest", 7, ContainerSearch.countAt(world, x, y, z, "CHEST", gems, true));
+            expect(problems, "no diamonds where no chest is", 0, ContainerSearch.countAt(world, x, y + 1, z, "CHEST", gems, true));
+            expect(problems, "a chunk that isn't loaded", -1, ContainerSearch.countAt(world, 20000000, y, z, "CHEST", gems, true));
+            org.bukkit.entity.Item pile = world.dropItem(new Location(world, x + 0.3, y + 0.2, z - 2.5), new ItemStack(Material.GOLD_NUGGET, 5));
+            expect(problems, "the pile on the ground", 5, ContainerSearch.countAt(world, x, y, z - 3, ContainerSearch.GROUND, ContainerSearch.of(Material.GOLD_NUGGET), true));
+            pile.remove();
+            expect(problems, "picked up", 0, ContainerSearch.countAt(world, x, y, z - 3, ContainerSearch.GROUND, ContainerSearch.of(Material.GOLD_NUGGET), true));
+            expectTrue(problems, "lit at least 30 seconds, within the owner's limit", Guide.seconds(12, 60) == 30 && Guide.seconds(45, 60) == 45
+                    && Guide.seconds(12, 20) == 20 && Guide.seconds(12, 5) == 12);
+
             // 1.8.0: more of what you hold or look at, and the hotbar.
             Inventory potions = Bukkit.createInventory(null, 27);
             ItemStack healing = potion("minecraft:healing", "INSTANT_HEAL");

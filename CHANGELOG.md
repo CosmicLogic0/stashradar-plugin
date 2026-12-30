@@ -1,5 +1,22 @@
 # Stash Radar for Paper changelog
 
+## 1.10.0
+
+### New
+- **From one chest to the next:** after a search, `/find next` (or a click on **[Take me there]** in the chat) lights up only the nearest result. The line above the hotbar shows the way: "↗ 14 blocks, 5 up: 12 Diamond in Chest (2 more)".
+- **Goes on by itself:** once the player takes the last item out, it sends them to the next container, until all of them are empty.
+- **Skips what's gone:** each container is counted again before a player is sent there.
+- **Empty chests go dark:** after any search, a container stops glowing once everything the player searched for is taken.
+- `/find stop` turns the highlight off early.
+- **Two new settings** in `config.yml`, `guide-bar` and `auto-next`. Players can choose for themselves in the `/find settings` menu.
+- **With the mod:** players who have Stash Radar 1.10.0 can put **Next result** on a key, and their results HUD follows along.
+
+### Improved
+- `/find next` keeps a container lit for at least 30 seconds, but never longer than your `max-highlight-seconds`.
+- **Server owners:** all new texts can be changed in `config.yml` (`next`, `next-last`, `next-button`, `stopped` and more). They are added to your file automatically.
+
+There is no 1.9.0 of the plugin: that number was an update of the mod only.
+
 ## 1.8.0
 
 ### New

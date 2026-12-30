@@ -175,7 +175,7 @@ final class SettingsTest {
                 filled++;
             }
         }
-        check("menu has its buttons (" + filled + ")", filled == 28);
+        check("menu has its buttons (" + filled + ")", filled == 30);
         if (org.bukkit.Material.getMaterial("BLACK_STAINED_GLASS_PANE") != null) {
             int panes = 0;
             for (ItemStack it : inv.getContents()) {
@@ -183,7 +183,7 @@ final class SettingsTest {
                     panes++;
                 }
             }
-            check("menu: empty slots get a glass pane (" + panes + ")", panes == 54 - 28);
+            check("menu: empty slots get a glass pane (" + panes + ")", panes == 54 - 30);
         }
         org.bukkit.inventory.meta.ItemMeta theme = inv.getItem(1) == null ? null : inv.getItem(1).getItemMeta();
         check("menu: theme button named like the mod's screen", theme != null && theme.getDisplayName().contains("Color-blind safe"));
@@ -223,6 +223,9 @@ final class SettingsTest {
         m.click(null, id, 14, false, false);
         m.click(null, id, 15, false, false);
         m.click(null, id, 16, false, false);
+        m.click(null, id, 39, false, false);
+        m.click(null, id, 41, false, false);
+        check("menu: arrow and auto-next", "false".equals(plugin.looks().get(id).get("guideBar")) && "false".equals(plugin.looks().get(id).get("autoNext")));
         Map<String, String> after = plugin.looks().get(id);
         check("menu: toggles flip the current value", String.valueOf(!before.glowThroughWalls).equals(after.get("glowThroughWalls"))
                 && String.valueOf(!before.chatResults).equals(after.get("chatResults"))

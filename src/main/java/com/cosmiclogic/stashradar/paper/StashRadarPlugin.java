@@ -38,6 +38,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
     private final Map<UUID, String> lastQuery = new HashMap<UUID, String>();
     private SettingsMenu menu;
     private ModLink modLink;
+    private Guide guide;
 
     /** LogicLib Plugin features this plugin uses (particle types and sizes in LogicParticles) need 0.3.0. */
     static final String NEEDS_LOGICLIB = "0.3.0";
@@ -66,6 +67,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             sync.setTabCompleter(this);
         }
         highlighter = new Highlighter(this);
+        guide = new Guide(this);
         PluginCommand find = getCommand("find");
         if (find != null) {
             find.setExecutor(this);
@@ -154,9 +156,24 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         highlighter.stop(id);
+        guide.forget(id);
         lastSearch.remove(id);
         lastQuery.remove(id);
         modLink.forget(id);
+    }
+
+    /** This player's look, with the server's settings where they have none. */
+    Settings.Look look(Player player) {
+        return Settings.effective(config, looks.get(player.getUniqueId()));
+    }
+
+    String accent(Settings.Look look) {
+        return Settings.chatCode(look.chat, LogicVersion.current().isAtLeast(1, 16, 0));
+    }
+
+    void light(Player player, List<ContainerSearch.Hit> hits, Settings.Look look) {
+        highlighter.show(player, hits, Math.max(1, config.getInt("max-highlights", 24)), look,
+                config.getInt("update-ticks", 10), config.getInt("max-particles-per-update", 2000));
     }
 
     Highlighter highlighter() {
@@ -216,6 +233,8 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         LogicText.send(to, " &f/find held [range]  &7more of the item in your hand (or what you look at)");
         LogicText.send(to, " &f/find look [range]  &7the block, item frame or dropped item you look at");
         LogicText.send(to, " &f/find refill [range]  &7whatever your hotbar is running low on");
+        LogicText.send(to, " &f/find next  &7after a search: go to the next one, nearest first");
+        LogicText.send(to, " &f/find stop  &7turn the highlight off");
         LogicText.send(to, " &f/find favorites  &7save searches and repeat them with one click");
         LogicText.send(to, " &f/find settings  &7your own colors, particles and sounds");
         LogicText.send(to, "&8Range " + range + " by default, up to " + max + " blocks. "
@@ -238,6 +257,15 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         Player player = (Player) sender;
         if (args[0].equalsIgnoreCase("favorites") || args[0].equalsIgnoreCase("favourites")) {
             return favorites(player, Arrays.copyOfRange(args, 1, args.length));
+        }
+
+        if (args.length == 1 && args[0].equalsIgnoreCase("next")) {
+            guide.next(player);
+            return true;
+        }
+        if (args.length == 1 && args[0].equalsIgnoreCase("stop")) {
+            guide.stop(player);
+            return true;
         }
 
         if (args[0].equalsIgnoreCase("all")) {
@@ -336,6 +364,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         String accent = Settings.chatCode(look.chat, LogicVersion.current().isAtLeast(1, 16, 0));
         if (hits.isEmpty()) {
             highlighter.stop(player.getUniqueId());
+            guide.forget(player.getUniqueId());
             modLink.send(player, what, hits, 0);
             sound(player, look, false);
             if (!look.chatResults) {
@@ -358,8 +387,8 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             total += hit.count;
         }
         ContainerSearch.Hit nearest = hits.get(0);
-        highlighter.show(player, hits, Math.max(1, config.getInt("max-highlights", 24)), look,
-                config.getInt("update-ticks", 10), config.getInt("max-particles-per-update", 2000));
+        light(player, hits, look);
+        guide.remember(player, what, hits, match);
         modLink.send(player, what, hits, look.seconds);
         sound(player, look, true);
         if (!look.chatResults) {
@@ -385,7 +414,13 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         if (ender > 0) {
             line(player, "ender", " &dAlso {count} in your ender chest.", "{count}", String.valueOf(ender));
         }
+        guideButton(player, hits.size());
         return true;
+    }
+
+    private void guideButton(Player player, int places) {
+        Guide.button(player, places == 1 ? config.getString("messages.next-button-one", "&b[Take me there]")
+                : config.getString("messages.next-button", "&b[Take me from one to the next]"));
     }
 
     private boolean mustWait(Player player) {
@@ -507,9 +542,10 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         String accent = Settings.chatCode(look.chat, LogicVersion.current().isAtLeast(1, 16, 0));
         if (hits.isEmpty()) {
             highlighter.stop(id);
+            guide.forget(id);
         } else {
-            highlighter.show(player, hits, Math.max(1, config.getInt("max-highlights", 24)), look,
-                    config.getInt("update-ticks", 10), config.getInt("max-particles-per-update", 2000));
+            light(player, hits, look);
+            guide.remember(player, found + " of " + list.size() + " items", hits, any(list));
         }
         modLink.send(player, found + " of " + list.size() + " items", hits, look.seconds, hud.toString());
         sound(player, look, !hits.isEmpty());
@@ -542,10 +578,28 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                     "{where}", ContainerSearch.GROUND.equals(best.where) ? "on the ground" : "in " + ItemNames.prettyName(best.where),
                     "{x}", String.valueOf(best.x), "{y}", String.valueOf(best.y), "{z}", String.valueOf(best.z), "{count}", String.valueOf(best.kinds()));
         }
+        if (!hits.isEmpty()) {
+            guideButton(player, hits.size());
+        }
+    }
+
+    /** Matches everything on a list. */
+    static ContainerSearch.Matcher any(final List<ListEntry> list) {
+        return new ContainerSearch.Matcher() {
+            @Override
+            public boolean test(org.bukkit.inventory.ItemStack stack) {
+                for (ListEntry e : list) {
+                    if (e.match.test(stack)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        };
     }
 
     /** Short sound for the searching player only (off unless they or the server turn it on). */
-    private static void sound(Player player, Settings.Look look, boolean found) {
+    static void sound(Player player, Settings.Look look, boolean found) {
         if (look.sound && look.volume > 0f) {
             try {
                 player.playSound(player.getLocation(), "entity.experience_orb.pickup", look.volume, found ? 1.6f : 0.6f);
@@ -752,7 +806,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 return Tags.suggest(args[0], 40);
             }
             List<String> out = new ArrayList<String>();
-            for (String s : new String[]{"help", "all", "held", "look", "name", "refill", "favorites", "settings"}) {
+            for (String s : new String[]{"help", "all", "held", "look", "name", "next", "refill", "stop", "favorites", "settings"}) {
                 if (!args[0].isEmpty() && s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
@@ -850,12 +904,12 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         return config.getString("messages.prefix", "&8[&aStash Radar&8]");
     }
 
-    private void msg(CommandSender to, String key, String fallback, String... replacements) {
+    void msg(CommandSender to, String key, String fallback, String... replacements) {
         accented(to, "&a", key, fallback, replacements);
     }
 
     /** With the player's own chat color in place of the green (&a); the default green changes nothing. */
-    private void accented(CommandSender to, String accent, String key, String fallback, String... replacements) {
+    void accented(CommandSender to, String accent, String key, String fallback, String... replacements) {
         String text = config.getString("messages." + key, fallback);
         if (!"&a".equals(accent)) {
             text = text.replace("&a", accent);

@@ -259,6 +259,29 @@ public final class ContainerSearch {
         return hits;
     }
 
+    /** How many are left at a place found before (1.10.0); 0 = it's gone or empty, -1 = that chunk isn't loaded. */
+    static int countAt(World world, int x, int y, int z, String where, Matcher match, boolean insideShulkerItems) {
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+            return -1;
+        }
+        boolean ground = GROUND.equals(where);
+        if (!ground && !"ITEM_FRAME".equals(where)) {
+            Inventory inventory = inventoryOf(world.getBlockAt(x, y, z).getState());
+            return count(inventory, match, insideShulkerItems);
+        }
+        int total = 0;
+        for (Entity entity : world.getNearbyEntities(new Location(world, x + 0.5, y + 0.5, z + 0.5), 1.5, 1.5, 1.5)) {
+            Location at = entity.getLocation();
+            if (!entity.isValid() || at.getBlockX() != x || at.getBlockY() != y || at.getBlockZ() != z
+                    || !(ground ? entity instanceof Item : entity instanceof ItemFrame)) {
+                continue;
+            }
+            ItemStack stack = ground ? ((Item) entity).getItemStack() : ((ItemFrame) entity).getItem();
+            total += stack == null ? 0 : count(new ItemStack[]{stack}, match, insideShulkerItems, 0);
+        }
+        return total;
+    }
+
     static boolean isSearched(String blockType, List<String> containers) {
         for (String c : containers) {
             if (c.equals(blockType)) {

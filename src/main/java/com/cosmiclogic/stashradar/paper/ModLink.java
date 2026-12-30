@@ -88,6 +88,17 @@ final class ModLink {
         return HUD_KEY + "v1|" + what.replace('|', '/') + "|" + total + "|" + seconds + "|" + spots;
     }
 
+    /** Nothing is lit up anymore: the HUD goes away (mod 1.10.0; older ones ignore it). */
+    void stop(Player player) {
+        if (has(player.getUniqueId())) {
+            try {
+                player.spigot().sendMessage(new TranslatableComponent(HUD_KEY + "stop"));
+            } catch (Throwable ignored) {
+                // the HUD ends by itself a little later
+            }
+        }
+    }
+
     void send(Player player, String what, List<ContainerSearch.Hit> hits, int seconds) {
         send(player, what, hits, seconds, "");
     }

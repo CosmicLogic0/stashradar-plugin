@@ -70,6 +70,12 @@ allow-player-settings: true
 # ---- 1.4.0: most favorite searches one player can save with /find favorites (0 - 50, 0 turns favorites off).
 max-favorites: 20
 
+# ---- 1.10.0: /find next takes a player from one result to the next.
+# Show an arrow and the distance above the hotbar on the way.
+guide-bar: true
+# Go on to the next container by itself once the player emptied one.
+auto-next: true
+
 messages:
   prefix: '&8[&aStash Radar&8]'
   usage: '&7Usage: &f/find <item> [range]&7, &f/find #<tag> [range]&7, &f/find name <text> [range]'
@@ -94,6 +100,15 @@ messages:
   held-none: '&7Hold an item, or look at one, then try again.'
   look-none: '&7Look at a block, an item frame or an item on the ground first.'
   refill-none: '&7Nothing in your hotbar is running low.'
+  next: '{empty}&aNext: &f{stop}&7, {distance} blocks {direction}{more}'
+  next-none: '&7Search for something first, then &f/find next &7takes you from one container to the next.'
+  next-world: '&7Your last search was in another world.'
+  next-last: '&7That was the last one. &f/find next &7starts over.'
+  next-empty: '&7All of them are empty now.'
+  next-button: '&b[Take me from one to the next]'
+  next-button-one: '&b[Take me there]'
+  stopped: '&7Highlight turned off.'
+  stopped-none: '&7Nothing is lit up right now.'
   no-tags: '&cItem tags need Minecraft 1.13 or newer.'
   unknown-tag: '&cNo item tag called &f{input}&c.'
   favorites: '&7Your favorite searches (click one to search):'

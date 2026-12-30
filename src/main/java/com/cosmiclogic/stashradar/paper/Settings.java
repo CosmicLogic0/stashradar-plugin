@@ -184,6 +184,8 @@ final class Settings {
             s("sound-volume", Kind.INT, 0, 100, "100"),
             s("update-ticks", Kind.INT, 5, 100, "10"),
             s("max-particles-per-update", Kind.INT, 50, 4000, "2000"),
+            s("guide-bar", Kind.BOOL, 0, 0, "true"),
+            s("auto-next", Kind.BOOL, 0, 0, "true"),
             s("max-highlight-seconds", Kind.INT, 1, 600, "60"),
             s("allow-player-settings", Kind.BOOL, 0, 0, "true"),
             s("max-favorites", Kind.INT, 0, 50, "20")));
@@ -201,7 +203,9 @@ final class Settings {
             s("glowThroughWalls", Kind.BOOL, 0, 0, "true"),
             s("chatResults", Kind.BOOL, 0, 0, "true"),
             s("soundOnResults", Kind.BOOL, 0, 0, "false"),
-            s("soundVolume", Kind.INT, 0, 100, "100")));
+            s("soundVolume", Kind.INT, 0, 100, "100"),
+            s("guideBar", Kind.BOOL, 0, 0, "true"),
+            s("autoNext", Kind.BOOL, 0, 0, "true")));
 
     static Setting find(List<Setting> list, String key) {
         for (Setting s : list) {
@@ -266,6 +270,8 @@ final class Settings {
         int seconds;
         boolean glowThroughWalls, chatResults, sound;
         float volume;
+        /** 1.10.0, see Guide. */
+        boolean guideBar, autoNext;
 
         /** True when this draws exactly like 1.1.x (LogicLib's own box outline). */
         boolean classic() {
@@ -291,6 +297,8 @@ final class Settings {
         l.chatResults = Boolean.parseBoolean(pick(p, "chatResults", server.get("chat-results")));
         l.sound = Boolean.parseBoolean(pick(p, "soundOnResults", server.get("sound-on-results")));
         l.volume = Integer.parseInt(pick(p, "soundVolume", server.get("sound-volume"))) / 100f;
+        l.guideBar = Boolean.parseBoolean(pick(p, "guideBar", server.get("guide-bar")));
+        l.autoNext = Boolean.parseBoolean(pick(p, "autoNext", server.get("auto-next")));
         return l;
     }
 

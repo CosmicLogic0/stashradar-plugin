@@ -103,6 +103,8 @@ final class SettingsMenu implements Listener {
         inv.setItem(32, icon("CLOCK,WATCH", mine.containsKey("highlightSeconds"), "Highlight time: " + look.seconds + "s", "Left +2, right -2",
                 "Longest this server allows: " + Math.max(plugin.getConfig().getInt("highlight-seconds", 12), plugin.getConfig().getInt("max-highlight-seconds", 60)) + "s"));
         inv.setItem(34, icon("JUKEBOX", mine.containsKey("soundVolume"), "Volume: " + Math.round(look.volume * 100), "Left +10, right -10"));
+        inv.setItem(39, icon("COMPASS", look.guideBar, "Arrow to the next one: " + onOff(look.guideBar), "After /find next: an arrow and the", "distance above your hotbar"));
+        inv.setItem(41, icon("HOPPER", look.autoNext, "Go on when empty: " + onOff(look.autoNext), "After /find next: goes on to the next", "container once one is empty"));
         inv.setItem(RESET, icon("BARRIER", false, ChatColor.YELLOW + "Reset to defaults", "Back to this server's look"));
         inv.setItem(CLOSE, icon("ARROW", false, "Close"));
         // Empty slots get a black glass pane (1.13+), so the menu reads as a panel.
@@ -154,6 +156,10 @@ final class SettingsMenu implements Listener {
             step(mine, "highlightSeconds", look.seconds, 2, right, shift);
         } else if (slot == 34) {
             step(mine, "soundVolume", Math.round(look.volume * 100), 10, right, shift);
+        } else if (slot == 39) {
+            mine.put("guideBar", String.valueOf(!look.guideBar));
+        } else if (slot == 41) {
+            mine.put("autoNext", String.valueOf(!look.autoNext));
         } else if (slot == RESET) {
             mine.clear();
         } else if (slot == CLOSE) {
