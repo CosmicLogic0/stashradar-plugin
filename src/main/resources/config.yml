@@ -100,6 +100,8 @@ messages:
   held-none: '&7Hold an item, or look at one, then try again.'
   look-none: '&7Look at a block, an item frame or an item on the ground first.'
   refill-none: '&7Nothing in your hotbar is running low.'
+  # 1.12.0: /find damaged with something that isn't a number
+  damaged-usage: '&7Type how much may be left, e.g. &f/find damaged 50%&7.'
   # 1.11.0: /find list
   stock: '&aWithin {range} blocks: &f{summary}&a.'
   stock-room: '{free} of {slots} slots are free ({percent}%)'

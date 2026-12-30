@@ -228,6 +228,37 @@ final class SelfTest {
                 expectTrue(problems, "list: tab completion after an amount", tab.contains("iron_ingot"));
             }
 
+            // 1.12.0: by enchantment and by wear
+            problems.addAll(StashRadarGear.selfTest());
+            checks += 24;
+            ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
+            sword.addUnsafeEnchantment(enchantment("sharpness"), 4);
+            sword = worn(sword);
+            ItemStack book = new ItemStack(Material.ENCHANTED_BOOK);
+            org.bukkit.inventory.meta.EnchantmentStorageMeta stored = (org.bukkit.inventory.meta.EnchantmentStorageMeta) book.getItemMeta();
+            stored.addStoredEnchant(enchantment("mending"), 1, true);
+            book.setItemMeta(stored);
+            chestInv.setItem(20, sword);
+            chestInv.setItem(21, book);
+            for (String[] c : new String[][]{{"enchanted", "2"}, {"enchanted sharpness", "1"}, {"enchanted sharpness 4", "1"}, {"enchanted sharpness 5", "0"},
+                    {"enchanted mending", "1"}, {"enchanted thorns", "0"}, {"damaged", "1"}, {"damaged 5%", "0"}}) {
+                expect(problems, c[0], Integer.parseInt(c[1]), total(ContainerSearch.search(from, Gear.of(StashRadarGear.parse(c[0])), 8, options)));
+            }
+            StashRadarGear sharp = StashRadarGear.parse("enchanted sharpness");
+            List<ContainerSearch.Hit> swords = ContainerSearch.search(from, Gear.of(sharp), 8, options);
+            String detail = swords.isEmpty() ? "" : Gear.detail(sharp, swords.get(0), true);
+            expectTrue(problems, "what's on the sword: " + detail, detail.equals("Diamond Sword: Sharpness IV"));
+            expectTrue(problems, "\"enchanted book\" is the item", Gear.parse("enchanted book") == null && Gear.parse("enchanted mending") != null);
+            expectTrue(problems, "enchantments of this version", Gear.known().contains("mending"));
+            List<StashRadarPlugin.ListEntry> gearList = new ArrayList<StashRadarPlugin.ListEntry>();
+            for (StashRadarLists.Want want : StashRadarPlugin.parseList("enchanted mending, 2 damaged, enchanted book 8").wants) {
+                gearList.add(StashRadarPlugin.listEntry(want));
+            }
+            StashRadarLists.Results gearFound = StashRadarPlugin.searchList(from, gearList, 8, options);
+            expect(problems, "list: gear and an item", 111, gearList.size() == 3 ? gearFound.stored(0) * 100 + gearFound.stored(1) * 10 + gearFound.stored(2) : 0);
+            chestInv.setItem(20, null);
+            chestInv.setItem(21, null);
+
             // 1.11.0: everything stored nearby
             problems.addAll(StashRadarStock.selfTest());
             checks += 30;
@@ -517,6 +548,23 @@ final class SelfTest {
     }
 
     /** A potion of one kind, on every version: the type is an enum up to 1.20.4 (PotionData) and later a field of its own. */
+    private static org.bukkit.enchantments.Enchantment enchantment(String id) {
+        for (org.bukkit.enchantments.Enchantment e : org.bukkit.enchantments.Enchantment.values()) {
+            ItemStack test = new ItemStack(Material.DIAMOND_SWORD);
+            test.addUnsafeEnchantment(e, 1);
+            if (Gear.enchantments(test).keySet().toString().replace("minecraft:", "").equals("[" + id + "]")) {
+                return e;
+            }
+        }
+        throw new IllegalStateException("no enchantment " + id);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static ItemStack worn(ItemStack stack) {
+        stack.setDurability((short) (stack.getType().getMaxDurability() - 100));
+        return stack;
+    }
+
     private static ItemStack potion(String key, String oldType) {
         ItemStack stack = new ItemStack(Material.POTION);
         org.bukkit.inventory.meta.PotionMeta meta = (org.bukkit.inventory.meta.PotionMeta) stack.getItemMeta();

@@ -18,6 +18,9 @@ Your players lose things in chests all the time. **Stash Radar Plugin** lets the
 ### 📝 Search a whole list at once
 `/find all diamond, 64 oak planks, #logs` lights up everything in one go and tells the player what's **still missing**: "40 nearby, you have 10, 14 of 64 missing". Save the list with `/find favorites`.
 
+### ✨ Search by enchantment, or for worn-out gear
+`/find enchanted mending` finds every book, tool and armor piece with Mending; `/find enchanted sharpness 4` wants level IV or better. The answer shows **what's on the item**. `/find damaged` finds gear that needs repairing.
+
 ### 📦 Everything stored nearby
 `/find list` shows every item in the containers around the player, **how many there are, in how many places, and how many slots are still free**. Click a line to light up where it is, turn pages, sort, or filter with `/find list wood`. Containers in other players' claims are left out.
 
@@ -55,7 +58,7 @@ With **GriefPrevention** or **WorldGuard** on the server, `/find` skips containe
 Range, max range, cooldown, which containers are searched, item frames, ender chest, glow, the default look for everyone, how often outlines are redrawn, the particle limit, the longest highlight a player may pick, whether players may pick their own look at all, and every message: all in `config.yml`. A bad value never breaks anything: that one setting goes back to its default and the log says why. Ask for more than the max range and players are told which range was used.
 
 ## 🔐 Commands and permissions
-- `/find diamond [range]`, `/find name sword`, `/find #logs`, `/find all diamond, 64 oak planks`, `/find held`, `/find look`, `/find refill`, `/find list`, `/find next`, `/find stop`, `/find help` (also `/stashfind`, `/sfind`): permission `stashradar.find`, everyone
+- `/find diamond [range]`, `/find name sword`, `/find #logs`, `/find all diamond, 64 oak planks`, `/find held`, `/find look`, `/find refill`, `/find enchanted mending`, `/find damaged`, `/find list`, `/find next`, `/find stop`, `/find help` (also `/stashfind`, `/sfind`): permission `stashradar.find`, everyone
 - `/find settings`: the player's own look (chest menu); `/find settings <setting> <value>`, `/find settings theme <name>`, `/find settings reset`
 - No cooldown: `stashradar.bypass.cooldown`, op
 - `/find favorites`: your saved searches; `/find favorites add`, `/find favorites remove 1`

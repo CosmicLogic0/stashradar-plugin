@@ -1,5 +1,21 @@
 # Stash Radar for Paper changelog
 
+## 1.12.0
+
+### New
+- **Search by enchantment:** `/find enchanted mending` finds every book, tool and piece of armor with Mending, inside shulker boxes too. `/find enchanted sharpness 4` finds Sharpness IV or better, `/find enchanted` everything that's enchanted.
+- **See what's on it:** under each result the player sees the item: "Diamond Sword: Sharpness IV, Unbreaking III, Mending".
+- **Find gear that needs repairing:** `/find damaged` finds tools, weapons and armor with less than 25% left, and says how much is left. `/find damaged 50%` sets another limit.
+- **In lists:** `/find all enchanted mending, enchanted silk touch, 64 torch`. (In a list, write the level as V or 5+.)
+- **With the mod:** players who have Stash Radar 1.12.0 can type "mending" or "sharp 4" in the search screen, and the matching slots light up in the chest.
+
+### Improved
+- Tab completion suggests the enchantments of the server's Minecraft version. Enchantments from data packs are found by typing their name.
+- "protection" finds only Protection, not Fire or Blast Protection.
+
+### Fixed
+- Nothing was broken in 1.11.0 that we know of.
+
 ## 1.11.0
 
 ### New

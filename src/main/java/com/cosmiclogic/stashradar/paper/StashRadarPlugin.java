@@ -235,6 +235,8 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         LogicText.send(to, " &f/find held [range]  &7more of the item in your hand (or what you look at)");
         LogicText.send(to, " &f/find look [range]  &7the block, item frame or dropped item you look at");
         LogicText.send(to, " &f/find refill [range]  &7whatever your hotbar is running low on");
+        LogicText.send(to, " &f/find enchanted [name] [level]  &7gear and books, e.g. /find enchanted sharpness 4");
+        LogicText.send(to, " &f/find damaged [percent]  &7gear that needs repairing: less than 25% left, or as much as you say");
         LogicText.send(to, " &f/find list [text]  &7everything stored nearby and the free space, e.g. /find list wood");
         LogicText.send(to, " &f/find next  &7after a search: go to the next one, nearest first");
         LogicText.send(to, " &f/find stop  &7turn the highlight off");
@@ -313,7 +315,21 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         ContainerSearch.Matcher match;
         String what;
         String query = join(Arrays.asList(args), " ");
-        if (words.size() == 1 && (words.get(0).equalsIgnoreCase("held") || words.get(0).equalsIgnoreCase("look"))) {
+        StashRadarGear gear = Gear.parse(query);   // 1.12.0
+        if (gear != null && args.length > 1 && ItemNames.all().contains(ItemNames.normalise(query.replaceFirst("\\s+r?\\d{1,3}$", "")))) {
+            gear = null;   // "/find enchanted book 32"
+        }
+        if (gear == null && args[0].equalsIgnoreCase("damaged")) {
+            msg(player, "damaged-usage", "&7Type how much may be left, e.g. &f/find damaged 50%&7.");
+            return true;
+        }
+        if (gear != null) {
+            // A number is the level here; the range is "r32".
+            requested = gear.range;
+            range = Math.max(1, Math.min(requested > 0 ? requested : config.getInt("range", 16), maxRange));
+            match = Gear.of(gear);
+            what = gear.title();
+        } else if (words.size() == 1 && (words.get(0).equalsIgnoreCase("held") || words.get(0).equalsIgnoreCase("look"))) {
             boolean look = words.get(0).equalsIgnoreCase("look");
             org.bukkit.inventory.ItemStack stack = look ? Pointed.looked(player) : Pointed.held(player);
             if (stack == null) {
@@ -415,6 +431,10 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                     "{count}", String.valueOf(hit.count), "{container}", ItemNames.prettyName(hit.blockType),
                     "{x}", String.valueOf(hit.x), "{y}", String.valueOf(hit.y), "{z}", String.valueOf(hit.z),
                     "{distance}", String.valueOf(Math.round(hit.distance)), "{direction}", direction(eye, hit));
+            String more = gear == null ? "" : Gear.detail(gear, hit, inside);
+            if (!more.isEmpty()) {
+                LogicText.send(player, "   &b" + more.replace("&", ""));
+            }
         }
         if (hits.size() > 3) {
             line(player, "more", " &7...and {more} more, all outlined.", "{more}", String.valueOf(hits.size() - 3));
@@ -512,7 +532,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         return StashRadarLists.parse(typed, new StashRadarLists.Names() {
             @Override
             public boolean isItem(String words) {
-                return ItemNames.all().contains(ItemNames.normalise(words));
+                return ItemNames.all().contains(ItemNames.normalise(words)) || Gear.parse(words) != null;
             }
         });
     }
@@ -523,6 +543,10 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             String tag = want.text.replace(' ', '_');
             ContainerSearch.Matcher match = Tags.matcher(tag);
             return match == null ? null : new ListEntry(Tags.label(tag), match, want.amount);
+        }
+        StashRadarGear gear = Gear.parse(want.text);
+        if (gear != null) {
+            return new ListEntry(gear.shortTitle(), Gear.of(gear), want.amount);
         }
         Material item = ItemNames.find(want.text);
         return item != null ? new ListEntry(ItemNames.pretty(item), ContainerSearch.of(item), want.amount)
@@ -860,7 +884,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 return Tags.suggest(args[0], 40);
             }
             List<String> out = new ArrayList<String>();
-            for (String s : new String[]{"help", "all", "held", "list", "look", "name", "next", "refill", "stop", "favorites", "settings"}) {
+            for (String s : new String[]{"help", "all", "damaged", "enchanted", "held", "list", "look", "name", "next", "refill", "stop", "favorites", "settings"}) {
                 if (!args[0].isEmpty() && s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
@@ -874,6 +898,15 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         if (args[0].equalsIgnoreCase("all")) {
             String typed = args[args.length - 1];
             return typed.startsWith("#") ? Tags.suggest(typed, 40) : typed.matches("\\d+x?") ? Collections.<String>emptyList() : ItemNames.suggest(typed, 40);
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("enchanted") || args[0].equalsIgnoreCase("damaged"))) {
+            List<String> out = new ArrayList<String>();
+            for (String s : args[0].equalsIgnoreCase("enchanted") ? Gear.known() : Arrays.asList("10%", "25%", "50%", "100%")) {
+                if (s.startsWith(args[1].toLowerCase())) {
+                    out.add(s);
+                }
+            }
+            return out;
         }
         if (args[0].equalsIgnoreCase("list")) {
             List<String> out = new ArrayList<String>();
