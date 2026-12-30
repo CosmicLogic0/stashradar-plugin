@@ -25,6 +25,8 @@ final class Guide {
         final WeakReference<World> world;
         final StashRadarRoute route;
         final ContainerSearch.Matcher match;
+        /** "/find place" (1.13.0): how many are left to put in. Null after a search. */
+        Left left;
         int ticks;
 
         Walk(World world, StashRadarRoute route, ContainerSearch.Matcher match) {
@@ -32,6 +34,11 @@ final class Guide {
             this.route = route;
             this.match = match;
         }
+    }
+
+    /** How many things still have to be put into a container; -1 if that can't be seen. */
+    interface Left {
+        int at(Stop stop);
     }
 
     private final StashRadarPlugin plugin;
@@ -65,6 +72,16 @@ final class Guide {
             stops.add(new Stop(h.x, h.y, h.z, h.blockType, h.count));
         }
         walks.put(player.getUniqueId(), new Walk(player.getWorld(), new StashRadarRoute(what, stops, now), match));
+    }
+
+    /** Remembers where the player's things belong (1.13.0): the stops count what is left to put in. */
+    void rememberPlaces(Player player, List<Stop> stops, Left left) {
+        remember(player, "", Collections.<ContainerSearch.Hit>emptyList(), null);   // forgets old ones
+        StashRadarRoute route = new StashRadarRoute("to put away", stops, System.currentTimeMillis());
+        route.putting = true;
+        Walk w = new Walk(player.getWorld(), route, null);
+        w.left = left;
+        walks.put(player.getUniqueId(), w);
     }
 
     void forget(UUID player) {
@@ -112,8 +129,8 @@ final class Guide {
             plugin.highlighter().stop(id);
             plugin.modLink().stop(player);
             boolean empty = w.route.full().isEmpty();
-            plugin.accented(player, plugin.accent(look), empty ? "next-empty" : "next-last",
-                    empty ? "&7All of them are empty now." : "&7That was the last one. &f/find next &7starts over.");
+            plugin.accented(player, plugin.accent(look), empty ? w.route.putting ? "next-put-away" : "next-empty" : "next-last",
+                    empty ? "&7" + w.route.done() : "&7That was the last one. &f/find next &7starts over.");
             return;
         }
         ContainerSearch.Hit hit = hit(w, stop, stop.distance(at.getX(), at.getY(), at.getZ()));
@@ -123,7 +140,7 @@ final class Guide {
         StashRadarPlugin.sound(player, look, true);
         if (look.chatResults || !look.guideBar) {
             plugin.accented(player, plugin.accent(look), "next", "{empty}&aNext: &f{stop}&7, {distance} blocks {direction}{more}",
-                    "{empty}", wasEmpty ? "&7That one is empty. " : "", "{stop}", w.route.stopText(),
+                    "{empty}", wasEmpty ? "&7" + w.route.finished() : "", "{stop}", w.route.stopText(),
                     "{distance}", String.valueOf(Math.round(hit.distance)), "{direction}", StashRadarPlugin.direction(at, hit), "{more}", w.route.more());
             if (w.route.left() > 0) {
                 button(player, "&b[Next]");
@@ -210,6 +227,9 @@ final class Guide {
 
     /** How many are there right now; -1 if that can't be seen. */
     private int count(Walk w, Stop stop) {
+        if (w.left != null) {
+            return w.left.at(stop);
+        }
         World world = w.world.get();
         return world == null ? -1 : ContainerSearch.countAt(world, stop.x, stop.y, stop.z, stop.where, w.match,
                 plugin.getConfig().getBoolean("search-inside-shulker-items", true));

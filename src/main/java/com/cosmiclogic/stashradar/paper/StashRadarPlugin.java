@@ -16,6 +16,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
@@ -238,6 +239,8 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         LogicText.send(to, " &f/find enchanted [name] [level]  &7gear and books, e.g. /find enchanted sharpness 4");
         LogicText.send(to, " &f/find damaged [percent]  &7gear that needs repairing: less than 25% left, or as much as you say");
         LogicText.send(to, " &f/find list [text]  &7everything stored nearby and the free space, e.g. /find list wood");
+        LogicText.send(to, " &f/find place [item]  &7where does this go? The containers that already have it");
+        LogicText.send(to, " &f/find place all  &7the same for everything in your inventory (not the hotbar)");
         LogicText.send(to, " &f/find next  &7after a search: go to the next one, nearest first");
         LogicText.send(to, " &f/find stop  &7turn the highlight off");
         LogicText.send(to, " &f/find favorites  &7save searches and repeat them with one click");
@@ -275,6 +278,11 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
 
         if (args[0].equalsIgnoreCase("list")) {
             stock(player, join(Arrays.asList(args).subList(1, args.length), " "));
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("place")) {
+            place(player, join(Arrays.asList(args).subList(1, args.length), " "));
             return true;
         }
 
@@ -511,6 +519,147 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         for (net.md_5.bungee.api.chat.BaseComponent line : StockList.lines(config, stock, ask)) {
             player.spigot().sendMessage(line);
         }
+    }
+
+    // ---------------------------------------------------------------- /find place (1.13.0)
+
+    /** The first and last slot of the inventory without the hotbar. */
+    static final int FIRST = 9;
+    static final int LAST = 35;
+
+    /** Lights up the containers where the item in the player's hand, or everything in their inventory, belongs. */
+    private void place(final Player player, String typed) {
+        StashRadarPlaces.Ask ask = StashRadarPlaces.ask(typed);
+        List<StashRadarPlaces.Thing> things = new ArrayList<StashRadarPlaces.Thing>();
+        ItemStack[] carried = player.getInventory().getContents();
+        if (ask.all) {
+            things = carriedThings(carried, FIRST, LAST);
+            if (things.isEmpty()) {
+                msg(player, "place-nothing", "&7Your inventory is empty (the hotbar doesn't count).");
+                return;
+            }
+        } else {
+            ItemStack stack = ask.item.isEmpty() ? Pointed.held(player) : carriedItem(carried, ask.item);
+            if (stack == null) {
+                if (ask.item.isEmpty()) {
+                    msg(player, "held-none", "&7Hold an item, or look at one, then try again.");
+                } else {
+                    msg(player, "unknown-item", "&cNo item called &f{input}&c.", "{input}", ask.item);
+                    List<String> close = ItemNames.suggest(ask.item, 5);
+                    if (!close.isEmpty()) {
+                        msg(player, "did-you-mean", "&7Did you mean: &f{list}", "{list}", join(close, ", "));
+                    }
+                }
+                return;
+            }
+            String key = ContainerSearch.key(stack);
+            int count = ContainerSearch.count(carried, ContainerSearch.withKey(key), false, 0);
+            things.add(new StashRadarPlaces.Thing(key, Pointed.name(stack), count > 0 ? count : Math.max(1, stack.getAmount()), stack.getMaxStackSize()));
+        }
+        if (mustWait(player)) {
+            return;
+        }
+        int maxRange = Math.max(1, config.getInt("max-range", 32));
+        int range = Math.max(1, Math.min(ask.range > 0 ? ask.range : config.getInt("range", 16), maxRange));
+        if (ask.range > maxRange) {
+            msg(player, "range-limited", "&7This server searches at most &f{range} &7blocks, so that's what I used.", "{range}", String.valueOf(range));
+        }
+        Location eye = player.getEyeLocation();
+        final org.bukkit.World world = player.getWorld();
+        StashRadarPlaces plan = StashRadarPlaces.plan(things, ContainerSearch.boxes(eye, range,
+                options(player.hasPermission("stashradar.bypass.locked")).openableBy(access(player))));
+        List<ContainerSearch.Hit> hits = new ArrayList<ContainerSearch.Hit>();
+        List<StashRadarRoute.Stop> stops = new ArrayList<StashRadarRoute.Stop>();
+        final Map<StashRadarRoute.Stop, StashRadarPlaces.Drop> of = new java.util.IdentityHashMap<StashRadarRoute.Stop, StashRadarPlaces.Drop>();
+        for (StashRadarPlaces.Drop d : plan.drops) {
+            hits.add(new ContainerSearch.Hit(world, d.box.x, d.box.y, d.box.z, d.box.where, d.total(), d.box.distance));
+            StashRadarRoute.Stop stop = new StashRadarRoute.Stop(d.box.x, d.box.y, d.box.z, d.box.where, d.total());
+            stop.what = d.what();
+            stops.add(stop);
+            of.put(stop, d);
+        }
+        Settings.Look look = look(player);
+        if (hits.isEmpty()) {
+            highlighter.stop(player.getUniqueId());
+            guide.forget(player.getUniqueId());
+        } else {
+            light(player, hits, look);
+            final java.lang.ref.WeakReference<org.bukkit.World> in = new java.lang.ref.WeakReference<org.bukkit.World>(world);
+            final java.lang.ref.WeakReference<Player> who = new java.lang.ref.WeakReference<Player>(player);
+            guide.rememberPlaces(player, stops, new Guide.Left() {
+                @Override
+                public int at(StashRadarRoute.Stop stop) {
+                    Player p = who.get();
+                    return in.get() == null || p == null ? -1 : left(in.get(), p.getInventory().getContents(), stop, of.get(stop));
+                }
+            });
+        }
+        modLink.send(player, "to put away", hits, hits.isEmpty() ? 0 : look.seconds);
+        sound(player, look, !hits.isEmpty());
+        if (!look.chatResults) {
+            return;
+        }
+        String accent = accent(look);
+        List<String> lines = placeLines(plan, eye, range);
+        LogicText.send(player, "&a".equals(accent) ? prefix() : prefix().replace("&a", accent), accent + lines.get(0));
+        for (String line : lines.subList(1, lines.size())) {
+            LogicText.send(player, "&7" + line);
+        }
+        if (!hits.isEmpty()) {
+            guideButton(player, hits.size());
+        }
+    }
+
+    static List<String> placeLines(StashRadarPlaces plan, final Location eye, int range) {
+        return plan.lines(new StashRadarPlaces.Words() {
+            @Override
+            public String in(StashRadarPlaces.Box box) {
+                return StashRadarRoute.where(box.where);
+            }
+
+            @Override
+            public String at(StashRadarPlaces.Box box) {
+                return "at " + box.x + ", " + box.y + ", " + box.z + " (" + Math.round(box.distance) + " blocks "
+                        + direction(eye, new ContainerSearch.Hit(eye.getWorld(), box.x, box.y, box.z, box.where, 0, box.distance)) + ")";
+            }
+        }, range, 3);
+    }
+
+    /** How many of its things still have to be put into a container; -1 if that can't be seen. */
+    static int left(final org.bukkit.World world, final ItemStack[] carried, final StashRadarRoute.Stop stop, StashRadarPlaces.Drop drop) {
+        return drop.left(new StashRadarPlaces.Counter() {
+            @Override
+            public int count(String key) {
+                return ContainerSearch.countAt(world, stop.x, stop.y, stop.z, stop.where, ContainerSearch.withKey(key), false);
+            }
+        }, new StashRadarPlaces.Counter() {
+            @Override
+            public int count(String key) {
+                return ContainerSearch.count(carried, ContainerSearch.withKey(key), false, 0);
+            }
+        });
+    }
+
+    /** What is in these slots, the same things put together. */
+    static List<StashRadarPlaces.Thing> carriedThings(ItemStack[] contents, int first, int last) {
+        List<StashRadarPlaces.Thing> out = new ArrayList<StashRadarPlaces.Thing>();
+        for (int i = first; i <= last && i < contents.length; i++) {
+            if (!ContainerSearch.isEmpty(contents[i])) {
+                StashRadarPlaces.collect(out, ContainerSearch.key(contents[i]), Pointed.name(contents[i]), contents[i].getAmount(), contents[i].getMaxStackSize());
+            }
+        }
+        return out;
+    }
+
+    /** The item with this name or id: the player's own one if they carry it (one item can be many potions). Null when there's no such item. */
+    static ItemStack carriedItem(ItemStack[] contents, String typed) {
+        Material item = ItemNames.find(typed.trim().replace(' ', '_'));
+        for (ItemStack stack : contents) {
+            if (item != null && !ContainerSearch.isEmpty(stack) && stack.getType() == item) {
+                return stack;
+            }
+        }
+        return item == null ? null : new ItemStack(item);
     }
 
     // ---------------------------------------------------------------- /find all (1.7.0)
@@ -884,7 +1033,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 return Tags.suggest(args[0], 40);
             }
             List<String> out = new ArrayList<String>();
-            for (String s : new String[]{"help", "all", "damaged", "enchanted", "held", "list", "look", "name", "next", "refill", "stop", "favorites", "settings"}) {
+            for (String s : new String[]{"help", "all", "damaged", "enchanted", "held", "list", "look", "name", "next", "place", "refill", "stop", "favorites", "settings"}) {
                 if (!args[0].isEmpty() && s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
@@ -905,6 +1054,18 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 if (s.startsWith(args[1].toLowerCase())) {
                     out.add(s);
                 }
+            }
+            return out;
+        }
+        if (args[0].equalsIgnoreCase("place") && args.length == 2) {
+            List<String> out = new ArrayList<String>();
+            for (String s : new String[]{"all", "held"}) {
+                if (s.startsWith(args[1].toLowerCase())) {
+                    out.add(s);
+                }
+            }
+            if (!args[1].isEmpty()) {
+                out.addAll(ItemNames.suggest(args[1], 40));
             }
             return out;
         }

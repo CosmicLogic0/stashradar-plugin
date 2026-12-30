@@ -283,6 +283,38 @@ final class SelfTest {
                     && stockLines.get(1).getClickEvent().getValue().equals("/find diamond 8"));
             expect(problems, "nothing with that name", 2, StockList.lines(plugin.getConfig(), stock, StashRadarStock.ask("zzz")).size());
 
+            // 1.13.0: where does this go?
+            problems.addAll(StashRadarPlaces.selfTest());
+            checks += 20;
+            ItemStack[] bag = new ItemStack[41];
+            bag[0] = new ItemStack(Material.DIRT, 5);   // the hotbar stays
+            bag[9] = new ItemStack(Material.DIAMOND, 60);
+            bag[20] = new ItemStack(Material.BONE, 1);
+            bag[35] = new ItemStack(Material.DIAMOND, 4);
+            bag[36] = new ItemStack(Material.DIAMOND_BOOTS);   // and so does what they wear
+            List<StashRadarPlaces.Thing> toPut = StashRadarPlugin.carriedThings(bag, StashRadarPlugin.FIRST, StashRadarPlugin.LAST);
+            expect(problems, "2 kinds in the inventory: " + toPut, 2, toPut.size());
+            StashRadarPlaces places = StashRadarPlaces.plan(toPut, ContainerSearch.boxes(from, 8, options));
+            List<String> put = StashRadarPlugin.placeLines(places, from, 8);
+            expectTrue(problems, "where they go: " + put, put.size() == 4 && put.get(0).equals("Your things go in 1 container:")
+                    && put.get(1).startsWith(" 64 Diamond in Chest at " + x + ", " + y + ", " + z + " (")
+                    && put.get(2).equals(" Nothing like these is stored here: Bone.") && put.get(3).startsWith(" Most room: "));
+            StashRadarRoute.Stop home = new StashRadarRoute.Stop(x, y, z, "CHEST", 64);
+            expect(problems, "all of them left to put in", 64, StashRadarPlugin.left(world, bag, home, places.drops.get(0)));
+            chestInv.addItem(new ItemStack(Material.DIAMOND, 10));
+            expect(problems, "10 put in", 54, StashRadarPlugin.left(world, bag, home, places.drops.get(0)));
+            chestInv.removeItem(new ItemStack(Material.DIAMOND, 10));
+            expect(problems, "nothing left when they carry none", 0, StashRadarPlugin.left(world, new ItemStack[41], home, places.drops.get(0)));
+            expect(problems, "the typed item is the player's own one", 60, StashRadarPlugin.carriedItem(bag, "Diamond").getAmount());
+            expectTrue(problems, "an item they don't have", StashRadarPlugin.carriedItem(bag, "golden carrot").getType() == Material.GOLDEN_CARROT
+                    && StashRadarPlugin.carriedItem(bag, "no such thing") == null);
+            expect(problems, "no container the player may not open", 0, ContainerSearch.boxes(from, 8, options.openableBy(new ContainerSearch.Access() {
+                @Override
+                public boolean canOpen(org.bukkit.block.Block block) {
+                    return false;
+                }
+            })).size());
+
             // 1.10.0: from one result to the next, counting a place again
             problems.addAll(StashRadarRoute.selfTest());
             checks += 30;

@@ -328,7 +328,68 @@ public final class ContainerSearch {
         return stock;
     }
 
-    private static boolean isEmpty(ItemStack stack) {
+    /** Tells things apart for "/find place": potions and the like are one item with many names. */
+    static String key(ItemStack stack) {
+        return id(stack.getType()) + "|" + Pointed.name(stack);
+    }
+
+    static Matcher withKey(final String key) {
+        return new Matcher() {
+            @Override
+            public boolean test(ItemStack stack) {
+                return key(stack).equals(key);
+            }
+        };
+    }
+
+    /** The containers within {@code range} blocks with what's in them and their empty slots (1.13.0, "/find place"). */
+    static List<StashRadarPlaces.Box> boxes(Location center, int range, Options options) {
+        List<StashRadarPlaces.Box> out = new ArrayList<StashRadarPlaces.Box>();
+        World world = center.getWorld();
+        if (world == null) {
+            return out;
+        }
+        double cx = center.getX(), cy = center.getY(), cz = center.getZ();
+        double rangeSq = (double) range * range;
+        for (int chunkX = floor(cx - range) >> 4; chunkX <= floor(cx + range) >> 4; chunkX++) {
+            for (int chunkZ = floor(cz - range) >> 4; chunkZ <= floor(cz + range) >> 4; chunkZ++) {
+                if (!world.isChunkLoaded(chunkX, chunkZ)) {
+                    continue;
+                }
+                BlockState[] states;
+                try {
+                    states = world.getChunkAt(chunkX, chunkZ).getTileEntities();
+                } catch (Throwable t) {
+                    continue;
+                }
+                for (BlockState state : states) {
+                    double dx = state.getX() + 0.5 - cx, dy = state.getY() + 0.5 - cy, dz = state.getZ() + 0.5 - cz;
+                    double distSq = dx * dx + dy * dy + dz * dz;
+                    if (distSq > rangeSq || !isSearched(state.getType().name(), options.containers)
+                            || !options.includeLocked && isLocked(state)) {
+                        continue;
+                    }
+                    Inventory inventory = inventoryOf(state);
+                    // Never a container the player couldn't open.
+                    if (inventory == null || options.access != null && !options.access.canOpen(state.getBlock())) {
+                        continue;
+                    }
+                    StashRadarPlaces.Box box = new StashRadarPlaces.Box(state.getX(), state.getY(), state.getZ(), state.getType().name(), Math.sqrt(distSq));
+                    for (ItemStack stack : inventory.getContents()) {
+                        if (isEmpty(stack)) {
+                            box.free++;
+                        } else {
+                            box.add(key(stack), Pointed.name(stack), stack.getAmount(), stack.getMaxStackSize());
+                        }
+                    }
+                    out.add(box);
+                }
+            }
+        }
+        return out;
+    }
+
+    static boolean isEmpty(ItemStack stack) {
         return stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0;
     }
 

@@ -26,6 +26,8 @@ public final class StashRadarRoute {
         /** The block type, "ITEM_FRAME" or the ground (see where()). */
         public final String where;
         public int count;
+        /** What belongs here (1.13.0, "/find place"), or null: the same as everywhere else on the route. */
+        public String what;
         boolean seen;
 
         public Stop(int x, int y, int z, String where, int count) {
@@ -48,6 +50,8 @@ public final class StashRadarRoute {
     private final List<Stop> stops;
     private Stop target;
     private boolean arrived;
+    /** The player puts things away (1.13.0) instead of taking them out; the counts say how many are left to put in. */
+    public boolean putting;
 
     public StashRadarRoute(String what, List<Stop> stops, long nowMillis) {
         this.what = what;
@@ -163,7 +167,7 @@ public final class StashRadarRoute {
 
     /** "12 Diamond in Chest". List searches count several items: "76 items in Chest". */
     public String stopText() {
-        return target == null ? "" : target.count + " " + (what.matches("\\d+ of \\d+ items") ? "items" : what) + " " + where(target.where);
+        return target == null ? "" : (putting ? "put " : "") + target.count + " " + (target.what != null ? target.what : what.matches("\\d+ of \\d+ items") ? "items" : what) + " " + where(target.where);
     }
 
     static String where(String blockType) {
@@ -176,9 +180,14 @@ public final class StashRadarRoute {
         return left == 0 ? " (last one)" : " (" + left + " more)";
     }
 
+    /** Said when a stop is finished and the next one lights up by itself. */
+    public String finished() {
+        return putting ? "Done there. " : "That one is empty. ";
+    }
+
     /** Said after the last stop. */
     public String done() {
-        return full().isEmpty() ? "All of them are empty now." : "That was the last one. /find next starts over.";
+        return full().isEmpty() ? putting ? "Everything is put away." : "All of them are empty now." : "That was the last one. /find next starts over.";
     }
 
     // ------------------------------------------------------------------ self-test, run on every version
@@ -226,6 +235,14 @@ public final class StashRadarRoute {
         StashRadarRoute list = new StashRadarRoute("3 of 4 items", java.util.Collections.singletonList(new Stop(0, 0, 0, "CHEST", 76)), 0);
         list.next(0, 0, 0, false);
         is(bad, "after a list search", "76 items in Chest", list.stopText());
+        Stop home = new Stop(0, 0, 0, "CHEST", 64);
+        home.what = "Dirt";
+        StashRadarRoute put = new StashRadarRoute("items to put away", java.util.Collections.singletonList(home), 0);
+        put.putting = true;
+        put.next(0, 0, 0, false);
+        is(bad, "putting things away", "Here: put 64 Dirt in Chest (last one)", put.bar(0, 0, 0, 0));
+        home.count = 0;
+        is(bad, "all put away", "Done there. Everything is put away.", put.finished() + put.done());
         return bad;
     }
 

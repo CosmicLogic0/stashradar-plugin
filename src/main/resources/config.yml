@@ -113,6 +113,9 @@ messages:
   next-world: '&7Your last search was in another world.'
   next-last: '&7That was the last one. &f/find next &7starts over.'
   next-empty: '&7All of them are empty now.'
+  # 1.13.0: /find place
+  next-put-away: '&7Everything is put away.'
+  place-nothing: '&7Your inventory is empty (the hotbar doesn''t count).'
   next-button: '&b[Take me from one to the next]'
   next-button-one: '&b[Take me there]'
   stopped: '&7Highlight turned off.'

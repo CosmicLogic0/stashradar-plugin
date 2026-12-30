@@ -1,5 +1,22 @@
 # Stash Radar for Paper changelog
 
+## 1.13.0
+
+### New
+- **Where does this go?** Hold an item and type `/find place`: the container that already has the most of it lights up, and the chat says how many are in there and how many more fit.
+- **Put away a whole inventory:** `/find place all` sorts everything the player carries (not the hotbar, not what they wear): "64 Cobblestone, 32 Dirt in Barrel", chest by chest. `/find place oak planks` works for any item.
+- **Full chests are taken into account:** when the best chest has no room left, the rest goes to the next one. When nothing like it is stored yet, `/find place` suggests a chest with the same sort of things (other planks for planks), or the one with the most free slots.
+- **One chest after the other:** click **[Take me from one to the next]** or type `/find next`. The line above the hotbar says what to put in, and as soon as it's in, the next container lights up.
+- **With the mod:** players who have Stash Radar 1.13.0 get a key for it, and can point at any item in their inventory.
+
+### Improved
+- Claims and locked containers are respected: a container the player may not open is never suggested.
+- Different potions and tipped arrows are told apart, and a shulker box is never sent into a shulker box.
+- Tab completion knows `/find place`, `all`, `held` and every item name. The two new messages can be changed in `config.yml`.
+
+### Fixed
+- Nothing was broken in 1.12.0 that we know of.
+
 ## 1.12.0
 
 ### New

@@ -27,6 +27,9 @@ Your players lose things in chests all the time. **Stash Radar Plugin** lets the
 ### 🧭 From one chest to the next
 After a search, `/find next` takes the player to the nearest result with an **arrow and the distance above the hotbar**. Once they take the items out, it goes on to the next one by itself. Emptied chests stop glowing, and `/find stop` turns the light off.
 
+### 🗃️ Where does this go?
+Back from mining with a full inventory? `/find place all` lights up **the chests where everything belongs**: the ones that already have it and still have room. `/find next` leads from one to the next and says what to put in: "put 64 Cobblestone in Barrel". `/find place` does it for the item in the player's hand.
+
 ### 👆 Find what you hold, or refill your hotbar
 `/find held` finds more of the item in the player's hand, `/find look` the block or item frame in front of them. `/find refill` looks for everything in the hotbar that isn't a full stack and says how many are missing.
 
@@ -58,7 +61,7 @@ With **GriefPrevention** or **WorldGuard** on the server, `/find` skips containe
 Range, max range, cooldown, which containers are searched, item frames, ender chest, glow, the default look for everyone, how often outlines are redrawn, the particle limit, the longest highlight a player may pick, whether players may pick their own look at all, and every message: all in `config.yml`. A bad value never breaks anything: that one setting goes back to its default and the log says why. Ask for more than the max range and players are told which range was used.
 
 ## 🔐 Commands and permissions
-- `/find diamond [range]`, `/find name sword`, `/find #logs`, `/find all diamond, 64 oak planks`, `/find held`, `/find look`, `/find refill`, `/find enchanted mending`, `/find damaged`, `/find list`, `/find next`, `/find stop`, `/find help` (also `/stashfind`, `/sfind`): permission `stashradar.find`, everyone
+- `/find diamond [range]`, `/find name sword`, `/find #logs`, `/find all diamond, 64 oak planks`, `/find held`, `/find look`, `/find refill`, `/find enchanted mending`, `/find damaged`, `/find list`, `/find place`, `/find place all`, `/find next`, `/find stop`, `/find help` (also `/stashfind`, `/sfind`): permission `stashradar.find`, everyone
 - `/find settings`: the player's own look (chest menu); `/find settings <setting> <value>`, `/find settings theme <name>`, `/find settings reset`
 - No cooldown: `stashradar.bypass.cooldown`, op
 - `/find favorites`: your saved searches; `/find favorites add`, `/find favorites remove 1`
