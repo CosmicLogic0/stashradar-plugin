@@ -123,7 +123,7 @@ final class SettingsTest {
         check("favorite removed by number and by text", "diamond".equals(fav.remove(one, "1")) && "#logs 24".equals(fav.remove(one, "#logs 24"))
                 && fav.remove(one, "7") == null && fav.remove(one, "gold") == null);
         check("favorites kept after a restart", new PlayerFavorites(ff, plugin.getLogger()).get(one).equals(java.util.Arrays.asList("name ore box")));
-        check("a favorite can't be too long or hold color codes", PlayerFavorites.clean(new String(new char[101]).replace('\0', 'a')) == null
+        check("a favorite can't be too long or hold color codes", PlayerFavorites.clean(new String(new char[PlayerFavorites.MAX_LENGTH + 1]).replace('\0', 'a')) == null
                 && "a b".equals(PlayerFavorites.clean("a\u00a7\nb")));
         net.md_5.bungee.api.chat.BaseComponent[] row = PlayerFavorites.line("name ore box");
         StringBuilder clicks = new StringBuilder();
