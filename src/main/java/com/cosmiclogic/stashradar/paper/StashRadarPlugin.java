@@ -212,6 +212,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             LogicText.send(to, " &f/find #<tag> [range]  &7a group of items, e.g. /find #logs");
         }
         LogicText.send(to, " &f/find name <text> [range]  &7names contain the text, e.g. /find name sword");
+        LogicText.send(to, " &f/find all <list> [range]  &7several at once, e.g. /find all diamond, 64 oak planks");
         LogicText.send(to, " &f/find favorites  &7save searches and repeat them with one click");
         LogicText.send(to, " &f/find settings  &7your own colors, particles and sounds");
         LogicText.send(to, "&8Range " + range + " by default, up to " + max + " blocks. "
@@ -234,6 +235,15 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         Player player = (Player) sender;
         if (args[0].equalsIgnoreCase("favorites") || args[0].equalsIgnoreCase("favourites")) {
             return favorites(player, Arrays.copyOfRange(args, 1, args.length));
+        }
+
+        if (args[0].equalsIgnoreCase("all")) {
+            if (args.length == 1) {
+                help(sender);
+            } else {
+                findList(player, join(Arrays.asList(args).subList(1, args.length), " "));
+            }
+            return true;
         }
 
         // Last argument may be a range number; everything before it is the item name ("oak log").
@@ -283,16 +293,8 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         }
 
         lastQuery.put(player.getUniqueId(), join(Arrays.asList(args), " "));
-        if (!player.hasPermission("stashradar.bypass.cooldown")) {
-            long cooldownMs = Math.max(0, config.getInt("cooldown-seconds", 5)) * 1000L;
-            Long last = lastSearch.get(player.getUniqueId());
-            long now = System.currentTimeMillis();
-            if (last != null && now - last < cooldownMs) {
-                long left = (cooldownMs - (now - last) + 999) / 1000;
-                msg(player, "cooldown", "&7Wait &f{seconds}s &7before searching again.", "{seconds}", String.valueOf(left));
-                return true;
-            }
-            lastSearch.put(player.getUniqueId(), now);
+        if (mustWait(player)) {
+            return true;
         }
 
         if (requested > maxRange) {
@@ -357,6 +359,162 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
             line(player, "ender", " &dAlso {count} in your ender chest.", "{count}", String.valueOf(ender));
         }
         return true;
+    }
+
+    private boolean mustWait(Player player) {
+        if (player.hasPermission("stashradar.bypass.cooldown")) {
+            return false;
+        }
+        long cooldownMs = Math.max(0, config.getInt("cooldown-seconds", 5)) * 1000L;
+        Long last = lastSearch.get(player.getUniqueId());
+        long now = System.currentTimeMillis();
+        if (last != null && now - last < cooldownMs) {
+            long left = (cooldownMs - (now - last) + 999) / 1000;
+            msg(player, "cooldown", "&7Wait &f{seconds}s &7before searching again.", "{seconds}", String.valueOf(left));
+            return true;
+        }
+        lastSearch.put(player.getUniqueId(), now);
+        return false;
+    }
+
+    // ---------------------------------------------------------------- /find all (1.7.0)
+
+    /** One entry of a list, ready to search for. */
+    static final class ListEntry {
+        final String name;
+        final ContainerSearch.Matcher match;
+        final int amount;
+
+        ListEntry(String name, ContainerSearch.Matcher match, int amount) {
+            this.name = name;
+            this.match = match;
+            this.amount = amount;
+        }
+    }
+
+    static StashRadarLists.Parsed parseList(String typed) {
+        return StashRadarLists.parse(typed, new StashRadarLists.Names() {
+            @Override
+            public boolean isItem(String words) {
+                return ItemNames.all().contains(ItemNames.normalise(words));
+            }
+        });
+    }
+
+    /** An item, a #tag, or else a name search. Null when the tag doesn't exist. */
+    static ListEntry listEntry(StashRadarLists.Want want) {
+        if (want.text.startsWith("#")) {
+            String tag = want.text.replace(' ', '_');
+            ContainerSearch.Matcher match = Tags.matcher(tag);
+            return match == null ? null : new ListEntry(Tags.label(tag), match, want.amount);
+        }
+        Material item = ItemNames.find(want.text);
+        return item != null ? new ListEntry(ItemNames.pretty(item), ContainerSearch.of(item), want.amount)
+                : new ListEntry("\"" + want.text + "\"", ContainerSearch.named(want.text), want.amount);
+    }
+
+    static StashRadarLists.Results searchList(Location eye, List<ListEntry> list, int range, ContainerSearch.Options options) {
+        StashRadarLists.Results results = new StashRadarLists.Results(list.size());
+        for (int i = 0; i < list.size(); i++) {
+            for (ContainerSearch.Hit hit : ContainerSearch.search(eye, list.get(i).match, range, options)) {
+                results.add(i, hit.x, hit.y, hit.z, hit.blockType, hit.count, hit.distance);
+            }
+        }
+        return results;
+    }
+
+    private void findList(Player player, String typed) {
+        StashRadarLists.Parsed parsed = parseList(typed);
+        List<ListEntry> list = new ArrayList<ListEntry>();
+        for (StashRadarLists.Want want : parsed.wants) {
+            ListEntry entry = listEntry(want);
+            if (entry == null) {
+                if (Tags.supported()) {
+                    msg(player, "unknown-tag", "&cNo item tag called &f{input}&c.", "{input}", want.text);
+                } else {
+                    msg(player, "no-tags", "&cItem tags need Minecraft 1.13 or newer.");
+                }
+                return;
+            }
+            list.add(entry);
+        }
+        if (list.isEmpty()) {
+            help(player);
+            return;
+        }
+        UUID id = player.getUniqueId();
+        lastQuery.put(id, "all " + typed);
+        if (mustWait(player)) {
+            return;
+        }
+        int maxRange = Math.max(1, config.getInt("max-range", 32));
+        int range = Math.max(1, Math.min(parsed.range > 0 ? parsed.range : config.getInt("range", 16), maxRange));
+        if (parsed.range > maxRange) {
+            msg(player, "range-limited", "&7This server searches at most &f{range} &7blocks, so that's what I used.", "{range}", String.valueOf(range));
+        }
+        if (parsed.tooMany) {
+            msg(player, "list-too-long", "&7A list can have {max} items, so I used the first {max}.", "{max}", String.valueOf(StashRadarLists.MAX));
+        }
+        Location eye = player.getEyeLocation();
+        StashRadarLists.Results results = searchList(eye, list, range,
+                options(player.hasPermission("stashradar.bypass.locked")).openableBy(access(player)));
+        List<StashRadarLists.Place> places = results.best();
+        boolean inside = config.getBoolean("search-inside-shulker-items", true);
+        boolean ender = config.getBoolean("search-ender-chest", true);
+        int found = 0;
+        int[] mine = new int[list.size()];
+        StringBuilder hud = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            ListEntry e = list.get(i);
+            mine[i] = ContainerSearch.count(player.getInventory(), e.match, inside)
+                    + (ender ? ContainerSearch.count(player.getEnderChest(), e.match, inside) : 0);
+            int stored = results.stored(i);
+            found += StashRadarLists.enough(e.amount, stored, mine[i]) ? 1 : 0;
+            hud.append(i > 0 ? ";" : "").append(StashRadarLists.hud(e.name, e.amount > 0 ? stored + mine[i] : stored, e.amount));
+        }
+        List<ContainerSearch.Hit> hits = new ArrayList<ContainerSearch.Hit>();
+        for (StashRadarLists.Place p : places) {
+            hits.add(new ContainerSearch.Hit(eye.getWorld(), p.x, p.y, p.z, p.where, p.total(), p.distance));
+        }
+        Settings.Look look = Settings.effective(config, looks.get(id));
+        String accent = Settings.chatCode(look.chat, LogicVersion.current().isAtLeast(1, 16, 0));
+        if (hits.isEmpty()) {
+            highlighter.stop(id);
+        } else {
+            highlighter.show(player, hits, Math.max(1, config.getInt("max-highlights", 24)), look,
+                    config.getInt("update-ticks", 10), config.getInt("max-particles-per-update", 2000));
+        }
+        modLink.send(player, found + " of " + list.size() + " items", hits, look.seconds, hud.toString());
+        sound(player, look, !hits.isEmpty());
+        if (!look.chatResults) {
+            return;
+        }
+        if (hits.isEmpty()) {
+            accented(player, accent, "list-none", "&aFound &f{found} of {count} items&7, nothing within &f{range} &7blocks.",
+                    "{found}", String.valueOf(found), "{count}", String.valueOf(list.size()), "{range}", String.valueOf(range));
+        } else {
+            accented(player, accent, "list-found", "&aFound &f{found} of {count} items&a, in &f{places}&a.",
+                    "{found}", String.valueOf(found), "{count}", String.valueOf(list.size()), "{places}", ContainerSearch.places(hits));
+        }
+        for (int i = 0; i < list.size(); i++) {
+            ListEntry e = list.get(i);
+            int stored = results.stored(i);
+            StashRadarLists.Place near = results.nearest(i);
+            String where = "";
+            if (near != null) {
+                ContainerSearch.Hit hit = new ContainerSearch.Hit(eye.getWorld(), near.x, near.y, near.z, near.where, 1, near.distance);
+                where = " &8(nearest " + Math.round(near.distance) + " blocks " + direction(eye, hit) + ")";
+            }
+            LogicText.send(player, (StashRadarLists.enough(e.amount, stored, mine[i]) ? " &a+ &f" : " &c- &f") + e.name + "&7: "
+                    + StashRadarLists.status(e.amount, stored, mine[i]) + where);
+        }
+        // Only worth a line when one place has several of them.
+        if (!places.isEmpty() && places.get(0).kinds() > 1) {
+            StashRadarLists.Place best = places.get(0);
+            line(player, "list-best", " &7Start {where} at &f{x}, {y}, {z}&7: it has {count} of them.",
+                    "{where}", ContainerSearch.GROUND.equals(best.where) ? "on the ground" : "in " + ItemNames.prettyName(best.where),
+                    "{x}", String.valueOf(best.x), "{y}", String.valueOf(best.y), "{z}", String.valueOf(best.z), "{count}", String.valueOf(best.kinds()));
+        }
     }
 
     /** Short sound for the searching player only (off unless they or the server turn it on). */
@@ -567,7 +725,7 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
                 return Tags.suggest(args[0], 40);
             }
             List<String> out = new ArrayList<String>();
-            for (String s : new String[]{"help", "name", "favorites", "settings"}) {
+            for (String s : new String[]{"help", "all", "name", "favorites", "settings"}) {
                 if (!args[0].isEmpty() && s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
@@ -577,6 +735,10 @@ public final class StashRadarPlugin extends JavaPlugin implements Listener, TabC
         }
         if (args[0].equalsIgnoreCase("favorites") || args[0].equalsIgnoreCase("favourites")) {
             return favoritesTab(sender, args);
+        }
+        if (args[0].equalsIgnoreCase("all")) {
+            String typed = args[args.length - 1];
+            return typed.startsWith("#") ? Tags.suggest(typed, 40) : typed.matches("\\d+x?") ? Collections.<String>emptyList() : ItemNames.suggest(typed, 40);
         }
         if (args[0].equalsIgnoreCase("settings")) {
             return settingsTab(args);

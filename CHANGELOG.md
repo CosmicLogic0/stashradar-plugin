@@ -1,5 +1,19 @@
 # Stash Radar for Paper changelog
 
+## 1.7.0
+
+### New
+- **Search a whole list at once:** `/find all diamond, 64 oak planks, #logs` looks for up to 9 items, tags or names in one search. Every container with any of them lights up, and the answer has a line for each item: how many are nearby and where the nearest one is.
+- **Say how many you need:** put a number in front, like `64 oak planks`. The answer counts what's nearby, what the player carries and what's in their ender chest, and tells them what's missing: "40 nearby, you have 10, 14 of 64 missing".
+- **Where to start:** if one container has several of the items, the answer names it first.
+- **Saved lists:** `/find favorites` offers to save the last list, and one click searches it again.
+- **With the mod:** players who have Stash Radar 1.7.0 can put a list together in its search screen and see every item with its count on the results HUD.
+
+### Improved
+- Favorites can be up to 200 characters long (was 100), so whole lists fit.
+- Tab-complete works for every item in a list.
+- **Server owners:** lists use the same cooldown, range limit, claims and locked-container rules as a normal search. The new messages (`list-found`, `list-none`, `list-best`, `list-too-long`) are added to your `config.yml` automatically.
+
 ## 1.6.0
 
 ### New

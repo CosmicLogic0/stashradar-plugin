@@ -21,7 +21,7 @@ import java.util.logging.Logger;
  */
 final class PlayerFavorites {
 
-    static final int MAX_LENGTH = 100;
+    static final int MAX_LENGTH = 200;
 
     private final File file;
     private final Logger log;

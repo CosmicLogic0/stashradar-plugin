@@ -89,11 +89,16 @@ final class ModLink {
     }
 
     void send(Player player, String what, List<ContainerSearch.Hit> hits, int seconds) {
+        send(player, what, hits, seconds, "");
+    }
+
+    /** {@code list} is one part per entry of a list search (StashRadarLists.hud); older mods ignore it. */
+    void send(Player player, String what, List<ContainerSearch.Hit> hits, int seconds, String list) {
         if (!has(player.getUniqueId())) {
             return;
         }
         try {
-            player.spigot().sendMessage(new TranslatableComponent(hud(what, hits, seconds)));
+            player.spigot().sendMessage(new TranslatableComponent(hud(what, hits, seconds) + (list.isEmpty() ? "" : "|" + list)));
         } catch (Throwable ignored) {
             // the chat answer still works
         }

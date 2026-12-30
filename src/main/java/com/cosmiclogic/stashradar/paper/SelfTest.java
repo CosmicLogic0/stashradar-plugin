@@ -200,6 +200,34 @@ final class SelfTest {
                 }
             }
 
+            // 1.7.0: a whole list in one search. The chest holds the diamonds and the "Ore Box" with iron inside.
+            checks += 20;
+            problems.addAll(StashRadarLists.selfTest());
+            StashRadarLists.Parsed parsed = StashRadarPlugin.parseList("diamond, 64 iron ingot, golden carrot, ore box 8");
+            checks++;
+            expectTrue(problems, "list: 4 entries with range 8", parsed.wants.size() == 4 && parsed.range == 8 && parsed.wants.get(1).amount == 64);
+            List<StashRadarPlugin.ListEntry> entries = new ArrayList<StashRadarPlugin.ListEntry>();
+            for (StashRadarLists.Want want : parsed.wants) {
+                entries.add(StashRadarPlugin.listEntry(want));
+            }
+            checks++;
+            expectTrue(problems, "list: names", "Iron Ingot Golden Carrot \"ore box\"".equals(entries.get(1).name + " " + entries.get(2).name + " " + entries.get(3).name));
+            StashRadarLists.Results found = StashRadarPlugin.searchList(from, entries, 8, options);
+            int allDiamonds = total(ContainerSearch.search(from, ContainerSearch.of(Material.DIAMOND), 8, options));
+            checks++;
+            expectTrue(problems, "list: all diamonds, 5 iron, no carrots, 1 ore box", found.stored(0) == allDiamonds && found.stored(1) == 5
+                    && found.stored(2) == 0 && found.stored(3) == 1);
+            checks++;
+            expectTrue(problems, "list: the chest has 3 of them and comes first", found.best().get(0).kinds() == 3 && found.best().get(0).where.equals("CHEST"));
+            checks++;
+            expectTrue(problems, "list: an unknown tag is refused", StashRadarPlugin.listEntry(new StashRadarLists.Want("#no_such_tag_here", 0)) == null);
+            if (plugin instanceof StashRadarPlugin) {
+                checks++;
+                List<String> tab = ((StashRadarPlugin) plugin).onTabComplete(Bukkit.getConsoleSender(), plugin.getServer().getPluginCommand("find"), "find",
+                        new String[]{"all", "diamond,", "64", "iron_ing"});
+                expectTrue(problems, "list: tab completion after an amount", tab.contains("iron_ingot"));
+            }
+
             Inventory enderLike = Bukkit.createInventory(null, 27);
             enderLike.addItem(new ItemStack(Material.DIAMOND, 9));
             enderLike.addItem(shulkerWith(Material.DIAMOND, 2));
